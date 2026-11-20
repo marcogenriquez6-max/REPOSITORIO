@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Building2, FolderOpen, Plus, Search, X } from 'lucide-react';
+import { ArrowUpRight, Building2, FolderOpen, Plus, Search, X } from 'lucide-react';
 import { catalogApi } from '../../api/services';
 import { useAuth } from '../../context/AuthContext';
 import EmptyState from '../../components/ui/EmptyState';
@@ -36,6 +36,12 @@ export default function CommunitiesPage() {
   return (
     <main className="page-shell">
       <div className="page-hero editorial-page-hero mb-7">
+        <div
+          className="pointer-events-none absolute inset-y-0 right-0 w-1/2 bg-cover bg-center opacity-[0.18]"
+          style={{ backgroundImage: 'url(/unior-hero-poster.webp)' }}
+          aria-hidden="true"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white via-white/80 to-transparent" aria-hidden="true" />
         <div className="pointer-events-none absolute -left-10 -top-10 h-48 w-48 rounded-full bg-brand-400/10 blur-3xl" aria-hidden="true" />
         <div className="pointer-events-none absolute -bottom-8 right-10 h-36 w-36 rounded-full bg-unior-700/15 blur-2xl" aria-hidden="true" />
         <div className="relative grid gap-7 lg:grid-cols-[1fr_.72fr] lg:items-end">
@@ -84,6 +90,11 @@ export default function CommunitiesPage() {
           return (
             <section key={community.id} className="community-card card overflow-hidden">
               <div className="surface-hero relative overflow-hidden px-5 py-6 text-white sm:px-7">
+                <div
+                  className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-20"
+                  style={{ backgroundImage: 'url(/unior-hero-poster.webp)' }}
+                  aria-hidden="true"
+                />
                 <div className="grid-lines absolute inset-0" aria-hidden="true" />
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="flex items-start gap-3.5">
@@ -131,6 +142,41 @@ export default function CommunitiesPage() {
           );
         })}
       </div>
+
+      <section className="mt-7 grid gap-4 sm:grid-cols-2">
+        <a
+          href="https://www.unior.edu.bo/noticias"
+          target="_blank"
+          rel="noreferrer"
+          className="community-card group relative flex min-h-48 items-end overflow-hidden rounded-3xl bg-unior-950 text-white transition duration-300 hover:-translate-y-1 hover:shadow-card-xl"
+          style={{ backgroundImage: 'url(/unior-noticias.jpg)', backgroundSize: 'cover', backgroundPosition: 'center' }}
+        >
+          <span className="absolute inset-0 bg-gradient-to-t from-unior-950/95 via-unior-950/45 to-transparent" aria-hidden="true" />
+          <span className="relative w-full p-6">
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-gold-300">Vida UNIOR</span>
+            <span className="mt-2 block font-display text-xl font-semibold">Actualidad universitaria</span>
+            <span className="mt-1 flex items-center gap-1.5 text-sm text-unior-100/75">
+              Noticias oficiales <ArrowUpRight className="h-4 w-4 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+            </span>
+          </span>
+        </a>
+        <a
+          href="https://www.unior.edu.bo/eventos"
+          target="_blank"
+          rel="noreferrer"
+          className="community-card group relative flex min-h-48 items-end overflow-hidden rounded-3xl bg-unior-950 text-white transition duration-300 hover:-translate-y-1 hover:shadow-card-xl"
+          style={{ backgroundImage: 'url(/unior-eventos.jpg)', backgroundSize: 'cover', backgroundPosition: 'center' }}
+        >
+          <span className="absolute inset-0 bg-gradient-to-t from-unior-950/95 via-unior-950/45 to-transparent" aria-hidden="true" />
+          <span className="relative w-full p-6">
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-gold-300">Agenda UNIOR</span>
+            <span className="mt-2 block font-display text-xl font-semibold">Eventos y actividades</span>
+            <span className="mt-1 flex items-center gap-1.5 text-sm text-unior-100/75">
+              Calendario oficial <ArrowUpRight className="h-4 w-4 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+            </span>
+          </span>
+        </a>
+      </section>
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-unior-950/50 p-4">
