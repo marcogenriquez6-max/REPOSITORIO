@@ -2,36 +2,57 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: unior
-      POSTGRES_PASSWORD: uniorpass
-      POSTGRES_DB: unior_repo
-    ports: ["5432:5432"]
+      POSTGRES_USER: ${POSTGRES_USER:-unior}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-unior_repo}
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U unior"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-unior} -d ${POSTGRES_DB:-unior_repo}"]
       interval: 5s
       timeout: 3s
       retries: 10
 
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        VITE_API_URL: /api/v1
     environment:
       NODE_ENV: production
-      PORT: 4000
-      DATABASE_URL: postgresql://unior:uniorpass@db:5432/unior_repo
-      JWT_SECRET: change-me-in-prod
-      SEED_ADMIN_PASSWORD: ChangeMeAdminPass123!
-      SEED_REVIEWER_PASSWORD: ChangeMeReviewerPass123!
-      SEED_DEPOSITOR_PASSWORD: ChangeMeDepositorPass123!
-    ports: ["4000:4000"]
+      PORT: "8080"
+      API_PREFIX: /api/v1
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-unior}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/${POSTGRES_DB:-unior_repo}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SHUTDOWN_DRAIN_TIMEOUT_MS: ${SHUTDOWN_DRAIN_TIMEOUT_MS:-30000}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_REVIEWER_PASSWORD: ${SEED_REVIEWER_PASSWORD:-}
+      SEED_DEPOSITOR_PASSWORD: ${SEED_DEPOSITOR_PASSWORD:-}
+    ports: ["8080:8080"]
     depends_on:
       db: { condition: service_healthy }
-    command: sh -c "npx prisma migrate deploy && node dist/app.js"
+    healthcheck:
+      test: ["CMD", "node", "-e", "const http=require('http');const prefix=process.env.API_PREFIX||'/api/v1';http.get('http://127.0.0.1:'+(process.env.PORT||8080)+prefix+'/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    command: ["node", "dist/app.js"]
 
   frontend:
-    build: ./frontend
-    ports: ["8080:80"]
-    depends_on: [backend]
+    profiles: ["frontend-alternative"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /api/v1
+    ports: ["3000:80"]
+    depends_on:
+      backend: { condition: service_healthy }
 
 volumes:
   pgdata:

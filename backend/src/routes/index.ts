@@ -9,12 +9,13 @@ import workflowRoutes from '../modules/workflow/workflow.routes';
 import discoveryRoutes from '../modules/discovery/discovery.routes';
 import statsRoutes from '../modules/stats/stats.routes';
 import reviewRoutes from '../modules/review/review.routes';
+import { diagnosticsHandler, livenessHandler, readinessHandler } from './health';
 
 const router = Router();
 
-router.get('/health', (_req, res) => {
-  res.json({ success: true, status: 'ok', service: 'unior-repositorio-api', timestamp: new Date().toISOString() });
-});
+router.get('/health', livenessHandler);
+router.get('/health/ready', readinessHandler);
+router.get('/health/diagnostics', diagnosticsHandler);
 
 router.use('/auth', authRoutes);
 router.use('/users', usersRoutes);

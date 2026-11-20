@@ -1,13 +1,22 @@
 app = 'repositorio-g-g5xq'
 primary_region = 'ams'
+kill_signal = 'SIGTERM'
+kill_timeout = 35
 
 [build]
   dockerfile = 'backend/Dockerfile'
+
+[deploy]
+  release_command = 'npx prisma migrate deploy'
 
 [env]
   API_PREFIX = '/api/v1'
   NODE_ENV = 'production'
   PORT = '8080'
+  CORS_ORIGIN = 'https://repositorio-g-g5xq.fly.dev'
+  PUBLIC_BASE_URL = 'https://repositorio-g-g5xq.fly.dev'
+  LOG_LEVEL = 'info'
+  SHUTDOWN_DRAIN_TIMEOUT_MS = '30000'
 
 [http_service]
   internal_port = 8080
@@ -21,6 +30,13 @@ primary_region = 'ams'
     type = 'connections'
     hard_limit = 1000
     soft_limit = 500
+
+  [[http_service.checks]]
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '30s'
+    method = 'GET'
+    path = '/api/v1/health'
 
 [[vm]]
   memory = '512mb'

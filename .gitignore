@@ -3,6 +3,10 @@ dist/
 .env
 *.log
 .DS_Store
+*.tsbuildinfo
+storage/
+.env.*.local
+coverage/
 
 NUL
 frontend/NUL

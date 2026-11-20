@@ -16,3 +16,15 @@ export function assertStrongJwtSecret(name: string, value: string | undefined): 
   }
   return secret;
 }
+
+export function isInternalAddress(address: string | undefined): boolean {
+  const ip = address?.trim().replace(/^::ffff:/, '');
+  if (!ip) return false;
+  if (ip === '127.0.0.1' || ip === '::1' || ip === 'localhost') return true;
+  if (/^10\./.test(ip)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) return true;
+  if (/^192\.168\./.test(ip)) return true;
+  if (/^f[cd][0-9a-f]{2}:/i.test(ip)) return true;
+  if (/^fe[89ab][0-9a-f]:/i.test(ip)) return true;
+  return false;
+}
