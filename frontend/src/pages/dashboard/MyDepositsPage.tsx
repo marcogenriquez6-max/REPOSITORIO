@@ -67,7 +67,7 @@ export default function MyDepositsPage() {
     });
     if (sort === 'title') return [...filtered].sort((a, b) => meta(a, 'title').localeCompare(meta(b, 'title')));
     if (sort === 'status') return [...filtered].sort((a, b) => a.status.localeCompare(b.status));
-    return [...filtered].sort((a, b) => new Date(b.updatedAt ?? b.createdAt).getTime() - new Date(a.updatedAt ?? a.createdAt).getTime());
+    return [...filtered].sort((a, b) => new Date(b.updatedAt ?? b.createdAt ?? 0).getTime() - new Date(a.updatedAt ?? a.createdAt ?? 0).getTime());
   }, [items, query, tab, collectionId, sort]);
 
   const openDeposit = () => {
