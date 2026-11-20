@@ -6,7 +6,7 @@ import { CreateCommunityDto, ListCommunitiesDto, UpdateCommunityDto } from './co
 
 export class CommunitiesService {
   async list(query: ListCommunitiesDto) {
-    const where: Prisma.CommunityWhereInput = { isActive: query.active !== 'false' };
+    const where: Prisma.CommunityWhereInput = { isActive: query.active !== 'false', children: { none: {} } };
     if (query.parentId !== undefined) where.parentId = query.parentId;
     return prisma.community.findMany({
       where,

@@ -18,8 +18,6 @@ interface Props {
 }
 
 export default function FacetFilters({ values, communities, collections, years = [], onChange, className = '' }: Props) {
-  const roots = communities.filter((community) => !community.parentId);
-  const children = communities.filter((community) => community.parentId);
   const visibleCollections = values.communityId
     ? collections.filter((collection) => collection.communityId === values.communityId)
     : collections;
@@ -68,15 +66,14 @@ export default function FacetFilters({ values, communities, collections, years =
           </label>
 
           <label className="block text-sm">
-            <span className="label">Comunidad / Programa</span>
+            <span className="label">Carrera</span>
             <select
               value={values.communityId}
               onChange={(event) => set({ communityId: event.target.value, collectionId: '' })}
               className="input mt-2"
             >
               <option value="">Todas</option>
-              {roots.map((community) => <option key={community.id} value={community.id}>{community.name}</option>)}
-              {children.map((community) => <option key={community.id} value={community.id}>· {community.name}</option>)}
+              {communities.map((community) => <option key={community.id} value={community.id}>{community.name}</option>)}
             </select>
           </label>
 

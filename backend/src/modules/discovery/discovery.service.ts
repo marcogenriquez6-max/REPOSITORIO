@@ -12,7 +12,7 @@ export class DiscoveryService {
   async facets() {
     const [communities, collections, years] = await Promise.all([
       prisma.community.findMany({
-        where: { isActive: true },
+        where: { isActive: true, children: { none: {} } },
         select: { id: true, name: true, slug: true, shortDescription: true, parentId: true, _count: { select: { collections: true, children: true } } },
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       }),
@@ -31,7 +31,7 @@ export class DiscoveryService {
       `,
     ]);
     return {
-      communities,
+      communities: communities.map((community) => ({ ...community, parentId: null })),
       collections,
       years: years.map((y) => ({ year: y.year, count: Number(y.count) })),
     };

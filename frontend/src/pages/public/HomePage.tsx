@@ -34,7 +34,7 @@ export default function HomePage() {
   });
 
   const published = stats?.byStatus.PUBLICADO ?? 0;
-  const communities = facets?.communities.filter((community) => !community.parentId) ?? [];
+  const communities = facets?.communities ?? [];
   const collections = facets?.collections ?? [];
   return (
     <main className="overflow-hidden">
@@ -100,7 +100,7 @@ export default function HomePage() {
 
               <div className="metric-strip mt-4">
                 <HeroMetric icon={<FileCheck2 className="h-4 w-4" />} value={published} label="Publicados" />
-                <HeroMetric icon={<Building2 className="h-4 w-4" />} value={communities.length} label="Comunidades" />
+                <HeroMetric icon={<Building2 className="h-4 w-4" />} value={communities.length} label="Carreras" />
                 <HeroMetric icon={<FolderOpen className="h-4 w-4" />} value={collections.length} label="Colecciones" />
                 <HeroMetric icon={<Download className="h-4 w-4" />} value={stats?.totalDownloads ?? 0} label="Descargas" />
               </div>
@@ -210,8 +210,6 @@ export default function HomePage() {
                   <div className="relative mt-4 flex items-center justify-between border-t border-unior-900/10 pt-3">
                     <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-ink-soft/70">
                       {community._count?.collections ?? 0} {plural(community._count?.collections ?? 0, 'colección', 'colecciones')}
-                      <span className="mx-1.5 text-unior-900/15" aria-hidden="true">·</span>
-                      {community._count?.children ?? 0} {plural(community._count?.children ?? 0, 'subcomunidad', 'subcomunidades')}
                     </span>
                     <ArrowUpRight className="h-4 w-4 text-unior-900/30 transition group-hover:text-unior-900" aria-hidden="true" />
                   </div>
@@ -221,8 +219,8 @@ export default function HomePage() {
           ) : (
             <EmptyState
               icon={<Building2 className="h-6 w-6" aria-hidden="true" />}
-              title="Estructura académica en preparación"
-              description="Las comunidades y colecciones se mostrarán aquí cuando estén disponibles."
+              title="Carreras en preparación"
+              description="Las carreras y colecciones se mostrarán aquí cuando estén disponibles."
             />
           )}
         </div>
