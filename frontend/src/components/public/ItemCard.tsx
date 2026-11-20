@@ -33,7 +33,7 @@ export default function ItemCard({ to, title, author, year, type, community, col
       className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white
         shadow-[0_1px_3px_rgba(6,22,47,.05),0_6px_20px_-10px_rgba(6,22,47,.1)]
         transition-all duration-300 ease-smooth
-        hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_8px_28px_-8px_rgba(6,22,47,.18),0_1px_4px_rgba(6,22,47,.06)]"
+        hover:-translate-y-1 hover:border-gold-400/40 hover:bg-[#fffdfa] hover:shadow-[0_18px_38px_-14px_rgba(61,15,16,.24),0_1px_4px_rgba(61,15,16,.06)]"
       aria-label={`Ver documento: ${title}`}
     >
       {/* Portada degradada */}
@@ -54,7 +54,7 @@ export default function ItemCard({ to, title, author, year, type, community, col
             </span>
           </div>
           <div className="flex items-end justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.18em] text-white/40">
+            <span className="flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.18em] text-white/70">
               <span className={`h-1.5 w-1.5 rounded-full ${accent.dot}`} aria-hidden="true" />
               UNIOR · Open access
             </span>
@@ -69,15 +69,15 @@ export default function ItemCard({ to, title, author, year, type, community, col
           {title}
         </h3>
         {author && (
-          <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-ink-soft/65">
+          <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-ink-soft/80">
             <UserRound className="h-3.5 w-3.5 shrink-0 text-brand-500" aria-hidden="true" />
             <span className="truncate">{author}</span>
           </p>
         )}
-        {abstract && <p className="mt-3 line-clamp-2 text-xs leading-5 text-ink-soft/50">{abstract}</p>}
+        {abstract && <p className="mt-3 line-clamp-2 text-xs leading-5 text-ink-soft/70">{abstract}</p>}
 
         <div className="mt-auto flex items-end justify-between gap-3 border-t border-unior-900/[0.06] pt-3.5">
-          <span className="line-clamp-2 text-[10px] font-bold uppercase leading-4 tracking-[0.08em] text-ink-soft/40">
+          <span className="line-clamp-2 text-[10px] font-bold uppercase leading-4 tracking-[0.08em] text-ink-soft/70">
             {location || 'Repositorio institucional'}
           </span>
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-unior-900/10 bg-paper-50 text-unior-900

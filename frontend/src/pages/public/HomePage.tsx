@@ -39,80 +39,80 @@ export default function HomePage() {
   return (
     <main className="overflow-hidden">
       <section className="page-shell-wide pb-0">
-        <div className="home-hero px-5 py-9 sm:px-10 sm:py-12 lg:px-16 lg:py-14">
+        <div className="home-hero editorial-hero px-6 py-10 sm:px-10 sm:py-14 lg:px-16 lg:py-16">
           <div className="halo-brand -left-28 top-4 h-80 w-80 opacity-80" aria-hidden="true" />
           <div className="pointer-events-none absolute inset-0 z-0 opacity-60 [background-image:radial-gradient(rgba(6,22,47,.05)_0.6px,transparent_0.6px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_60%_55%_at_18%_20%,black,transparent_75%)]" aria-hidden="true" />
-          <div className="relative grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12">
+          <span className="pointer-events-none absolute -bottom-20 right-4 select-none font-display text-[14rem] font-semibold leading-none text-unior-950/[0.035]" aria-hidden="true">U</span>
+          <div className="relative grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-14">
             <div className="animate-fade-up lg:col-span-7">
-              <span className="hero-eyebrow">
-                <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400 opacity-60" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand-500" />
+              <div className="headline-rule">
+                <span className="hero-eyebrow">
+                  <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400 opacity-60" />
+                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand-500" />
+                  </span>
+                  Repositorio institucional · UNIOR
                 </span>
-                Repositorio institucional · UNIOR
-              </span>
-              <h1 className="mt-5 max-w-4xl font-display text-[2.9rem] font-semibold leading-[0.98] tracking-tight text-unior-950 sm:text-[3.9rem] lg:text-[5rem]">
-                La memoria académica de UNIOR, <em className="text-gradient-brand not-italic">abierta</em> al mundo.
+              </div>
+              <h1 className="hero-display mt-7">
+                La memoria académica de UNIOR, <em>abierta</em> al mundo.
               </h1>
-              <p className="mt-6 max-w-xl text-base leading-7 text-slate-500 sm:text-[17px] sm:leading-8">
+              <p className="hero-lede mt-6">
                 Explore tesis, proyectos y trabajos académicos en un archivo digital organizado para preservar el conocimiento y hacerlo accesible.
               </p>
 
               <div className="mt-8 max-w-3xl">
-                <SearchBar />
-                <p className="mt-3 text-left text-xs font-medium text-slate-400">
+                <div className="search-float">
+                  <SearchBar className="!border-unior-900/10 !p-0 !shadow-none focus-within:!border-brand-400/60 focus-within:!shadow-none" />
+                </div>
+                <p className="mt-3 text-left text-xs font-medium text-slate-600">
                   Presione Enter o use el botón para buscar por título, autor o tutor.
                 </p>
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
-                <span className="inline-flex items-center gap-1.5"><BookOpen className="h-3.5 w-3.5 text-brand-500" aria-hidden="true" /> Acceso abierto</span>
-                <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-brand-500" aria-hidden="true" /> Revisión por comité</span>
-                <span className="inline-flex items-center gap-1.5"><FolderOpen className="h-3.5 w-3.5 text-brand-500" aria-hidden="true" /> Metadatos Dublin Core</span>
+              <div className="trust-row mt-7">
+                <span className="trust-item"><BookOpen className="h-3.5 w-3.5 text-brand-500" aria-hidden="true" /> Acceso abierto</span>
+                <span className="trust-item"><ShieldCheck className="h-3.5 w-3.5 text-brand-500" aria-hidden="true" /> Revisión por comité</span>
+                <span className="trust-item"><FolderOpen className="h-3.5 w-3.5 text-brand-500" aria-hidden="true" /> Dublin Core</span>
               </div>
             </div>
 
             <div className="animate-fade-up [animation-delay:140ms] lg:col-span-5">
-              <div className="hero-glass relative overflow-hidden p-5 sm:p-6 shadow-lift">
-                <figure className="relative mb-5 overflow-hidden rounded-2xl border border-slate-200">
-                  <img
-                    src="/unior-campus.webp"
-                    alt="Edificio de la Universidad Privada de Oruro"
-                    className="aspect-[16/9] w-full object-cover object-center"
-                    loading="eager"
-                    decoding="async"
-                  />
-                  <figcaption className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-unior-950/95 via-unior-950/50 to-transparent px-4 pb-3 pt-12">
-                    <span className="text-sm font-bold text-white">Edificio de UNIOR</span>
-                    <span className="text-xs font-medium text-white/70">Oruro, Bolivia</span>
-                  </figcaption>
-                </figure>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand-600">Repositorio UNIOR</p>
-                    <p className="mt-1.5 font-display text-2xl font-semibold text-unior-950">Conocimiento que permanece</p>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-400/35 bg-gold-100/60 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-unior-900">
-                    <span className="h-1.5 w-1.5 rounded-full bg-brand-400 animate-pulse" aria-hidden="true" /> Catálogo UNIOR
-                  </span>
-                </div>
+              <figure className="feature-frame">
+                <img
+                  src="/unior-campus.webp"
+                  alt="Edificio de la Universidad Privada de Oruro"
+                  width={1280}
+                  height={720}
+                  fetchPriority="high"
+                  className="aspect-[16/11] w-full object-cover object-center"
+                  loading="eager"
+                  decoding="async"
+                />
+                <div className="feature-scrim" aria-hidden="true" />
+                <span className="feature-index">01 / catálogo</span>
+                <figcaption className="feature-caption">
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-gold-300">Archivo institucional</p>
+                  <p className="mt-2 font-display text-2xl font-semibold text-white">Conocimiento que permanece</p>
+                  <p className="mt-1 text-xs font-medium text-white/65">Oruro, Bolivia · UNIOR</p>
+                </figcaption>
+              </figure>
 
-                <div className="mt-5 grid grid-cols-2 gap-2.5">
-                  <HeroMetric icon={<FileCheck2 className="h-4 w-4" />} value={published} label="Publicados" />
-                  <HeroMetric icon={<Building2 className="h-4 w-4" />} value={communities.length} label="Comunidades" />
-                  <HeroMetric icon={<FolderOpen className="h-4 w-4" />} value={collections.length} label="Colecciones" />
-                  <HeroMetric icon={<Download className="h-4 w-4" />} value={stats?.totalDownloads ?? 0} label="Descargas" />
-                </div>
+              <div className="metric-strip mt-4">
+                <HeroMetric icon={<FileCheck2 className="h-4 w-4" />} value={published} label="Publicados" />
+                <HeroMetric icon={<Building2 className="h-4 w-4" />} value={communities.length} label="Comunidades" />
+                <HeroMetric icon={<FolderOpen className="h-4 w-4" />} value={collections.length} label="Colecciones" />
+                <HeroMetric icon={<Download className="h-4 w-4" />} value={stats?.totalDownloads ?? 0} label="Descargas" />
+              </div>
 
-                <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-gold-400/25 bg-gold-100/45 px-4 py-3.5">
-                  <div>
-                    <p className="text-xs font-bold text-unior-950">Preservación digital</p>
-                    <p className="mt-0.5 text-[10px] leading-4 text-slate-500">Metadatos normalizados y acceso permanente.</p>
-                  </div>
-                  <Link to="/communities" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold-400/40 bg-gold-400 text-unior-950 shadow-gold-sm transition hover:bg-gold-300 hover:shadow-gold" aria-label="Explorar comunidades">
-                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
+              <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-gold-400/25 bg-gold-100/45 px-4 py-3.5">
+                <div>
+                  <p className="text-xs font-bold text-unior-950">Preservación digital</p>
+                  <p className="mt-0.5 text-[10px] leading-4 text-slate-700">Metadatos normalizados y acceso permanente.</p>
                 </div>
+                <Link to="/communities" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold-400/40 bg-gold-400 text-unior-950 shadow-gold-sm transition hover:bg-gold-300 hover:shadow-gold" aria-label="Explorar comunidades">
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
               </div>
             </div>
           </div>
@@ -193,7 +193,7 @@ export default function HomePage() {
                 <Link
                   key={community.id}
                   to={`/search?communityId=${community.id}`}
-                  className="group relative overflow-hidden rounded-2xl border border-unior-900/10 bg-paper-50/80 p-5
+                  className="community-card group relative overflow-hidden rounded-2xl border border-unior-900/10 bg-paper-50/80 p-5
                     transition-all duration-300 ease-smooth
                     hover:-translate-y-1.5 hover:border-brand-400/30 hover:bg-white hover:shadow-card-xl"
                 >
@@ -204,11 +204,11 @@ export default function HomePage() {
                     <Building2 className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <h3 className="relative mt-4 font-sans text-base font-bold leading-snug text-unior-950 group-hover:text-unior-700">{community.name}</h3>
-                  <p className="relative mt-1.5 line-clamp-2 text-xs leading-5 text-ink-soft/55">
+                  <p className="relative mt-1.5 line-clamp-2 text-xs leading-5 text-ink-soft/75">
                     {community.shortDescription || 'Explora las colecciones y la producción académica de esta comunidad.'}
                   </p>
                   <div className="relative mt-4 flex items-center justify-between border-t border-unior-900/10 pt-3">
-                    <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-ink-soft/45">
+                    <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-ink-soft/70">
                       {community._count?.collections ?? 0} {plural(community._count?.collections ?? 0, 'colección', 'colecciones')}
                       <span className="mx-1.5 text-unior-900/15" aria-hidden="true">·</span>
                       {community._count?.children ?? 0} {plural(community._count?.children ?? 0, 'subcomunidad', 'subcomunidades')}
@@ -243,7 +243,7 @@ export default function HomePage() {
               <h2 className="mt-5 max-w-md font-display text-3xl font-semibold leading-[1.08] text-white sm:text-[2.6rem]">
                 La producción académica de UNIOR, <span className="text-brand-300">en un solo lugar.</span>
               </h2>
-              <p className="mt-4 max-w-md text-sm leading-7 text-unior-100/55">
+              <p className="mt-4 max-w-md text-sm leading-7 text-unior-100/75">
                 La universidad incorpora y organiza tesis, proyectos y trabajos académicos para facilitar su consulta y preservarlos a largo plazo.
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -254,7 +254,7 @@ export default function HomePage() {
                   Ver comunidades
                 </Link>
               </div>
-              <p className="mt-4 flex items-center gap-1.5 text-xs font-medium text-unior-200/45">
+              <p className="mt-4 flex items-center gap-1.5 text-xs font-medium text-unior-200/70">
                 <ShieldCheck className="h-3.5 w-3.5 text-gold-400" aria-hidden="true" /> Acceso abierto y trazabilidad completa
               </p>
             </div>
@@ -271,7 +271,7 @@ export default function HomePage() {
                       </span>
                       <div>
                         <p className="text-sm font-bold text-white">{step.title}</p>
-                        <p className="mt-0.5 text-xs leading-5 text-unior-200/50">{step.text}</p>
+                        <p className="mt-0.5 text-xs leading-5 text-unior-200/70">{step.text}</p>
                       </div>
                     </div>
                   );
@@ -297,7 +297,7 @@ function HeroMetric({ icon, value, label }: { icon: ReactNode; value: number; la
         <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-gold-100 to-gold-300/50 text-unior-800 transition-transform duration-300 group-hover:scale-110">{icon}</span>
         <span className="font-display text-2xl font-semibold leading-none text-unior-950">{value}</span>
       </div>
-      <p className="relative mt-2 text-[9px] font-extrabold uppercase tracking-[0.14em] text-slate-500">{label}</p>
+      <p className="relative mt-2 text-[9px] font-extrabold uppercase tracking-[0.14em] text-slate-600">{label}</p>
     </div>
   );
 }

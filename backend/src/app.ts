@@ -19,6 +19,7 @@ configureLogger(env.logLevel);
 const app = express();
 
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
 app.use(requestContext);
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
 app.use(cors({ origin: env.corsOrigins, credentials: true, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] }));
@@ -32,6 +33,12 @@ app.use(env.apiPrefix, apiRouter);
 
 const frontendRoot = path.resolve(process.cwd(), 'frontend-dist');
 if (fs.existsSync(frontendRoot)) {
+  app.get('/.well-known/ard.json', (_req, res) => {
+    res.type('application/json').sendFile(path.join(frontendRoot, '.well-known', 'ard.json'));
+  });
+  app.get('/.well-known/ai-catalog.json', (_req, res) => {
+    res.type('application/json').sendFile(path.join(frontendRoot, '.well-known', 'ai-catalog.json'));
+  });
   app.use(express.static(frontendRoot));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith(env.apiPrefix)) return next();

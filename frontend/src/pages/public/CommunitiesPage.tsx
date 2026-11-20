@@ -36,7 +36,9 @@ export default function CommunitiesPage() {
 
   return (
     <main className="page-shell">
-      <div className="page-hero mb-7">
+      <div className="page-hero editorial-page-hero mb-7">
+        <div className="pointer-events-none absolute -left-10 -top-10 h-48 w-48 rounded-full bg-brand-400/10 blur-3xl" aria-hidden="true" />
+        <div className="pointer-events-none absolute -bottom-8 right-10 h-36 w-36 rounded-full bg-unior-700/15 blur-2xl" aria-hidden="true" />
         <div className="relative grid gap-7 lg:grid-cols-[1fr_.72fr] lg:items-end">
           <div>
             <p className="eyebrow">Organización académica</p>
@@ -85,8 +87,9 @@ export default function CommunitiesPage() {
           );
 
           return (
-            <section key={community.id} className="card overflow-hidden">
+            <section key={community.id} className="community-card card overflow-hidden">
               <div className="surface-hero relative overflow-hidden px-5 py-6 text-white sm:px-7">
+                <div className="grid-lines absolute inset-0" aria-hidden="true" />
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="flex items-start gap-3.5">
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-brand-300 backdrop-blur-sm">

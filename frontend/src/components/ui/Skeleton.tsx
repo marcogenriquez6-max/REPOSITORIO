@@ -7,7 +7,7 @@ export function CardSkeleton() {
     <div className="card overflow-hidden">
       {/* Portada */}
       <div className="relative h-28 overflow-hidden bg-gradient-to-br from-unior-100 to-slate-100">
-        <div className="absolute inset-0 animate-shimmer bg-[length:200%_100%] bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+        <div className="absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/40 to-transparent" />
       </div>
       <div className="space-y-3 p-5">
         <Skeleton className="h-4 w-4/5" />

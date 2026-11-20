@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Agentmap: https://repositorio-g-g5xq.fly.dev/.well-known/ard.json

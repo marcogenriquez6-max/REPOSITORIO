@@ -47,7 +47,7 @@ export default function Navbar() {
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
     isActive
-      ? 'rounded-full bg-unior-950 px-3.5 py-2 text-sm font-semibold text-white shadow-sm ring-1 ring-white/10'
+      ? 'rounded-full bg-unior-950 px-3.5 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(61,15,16,.7)] ring-1 ring-white/10 ring-gold-400/25'
       : 'nav-link nav-underline';
 
   const panelLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -63,10 +63,10 @@ export default function Navbar() {
           : 'border-slate-200/80 bg-white/95 backdrop-blur-sm'
       }`}
     >
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand-400/40 to-transparent" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(225,37,43,.6),rgba(242,169,0,.5),transparent)]" aria-hidden="true" />
       <nav className="mx-auto flex max-w-[1680px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-10" aria-label="Navegación principal">
-        <Link to="/" className="flex min-w-0 items-center transition-opacity duration-200 hover:opacity-80" aria-label="Ir al inicio del Repositorio UNIOR">
-          <img src="/unior-logo-dark.png" alt="Universidad Privada de Oruro" className="h-11 w-auto shrink-0 object-contain sm:h-14" />
+        <Link to="/" className="flex min-w-0 items-center transition-all duration-300 hover:scale-[1.02] hover:opacity-90" aria-label="Ir al inicio del Repositorio UNIOR">
+          <img src="/unior-logo-dark.png" alt="Universidad Privada de Oruro" width={400} height={177} fetchPriority="high" className="h-11 w-auto shrink-0 object-contain sm:h-14" />
         </Link>
 
         <div className="hidden items-center gap-1 md:flex">
@@ -89,7 +89,7 @@ export default function Navbar() {
                 </span>
                 <span className="hidden max-w-[9rem] leading-tight lg:block">
                   <span className="block truncate text-xs font-bold text-unior-950">{user.fullName}</span>
-                  <span className="flex items-center gap-1 text-[9px] font-extrabold uppercase tracking-[0.12em] text-ink-soft/50">
+                  <span className="flex items-center gap-1 text-[9px] font-extrabold uppercase tracking-[0.12em] text-ink-soft/70">
                     <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" /> {ROLE_LABELS[user.role]}
                   </span>
                 </span>
@@ -104,7 +104,7 @@ export default function Navbar() {
               </div>
             </>
           ) : (
-            <Link to="/login" className="btn btn-primary ml-2 px-4 py-2 text-xs shadow-nav">
+            <Link to="/login" className="btn btn-primary ml-2 rounded-full px-5 py-2 text-xs shadow-nav">
               <LogIn className="h-3.5 w-3.5" aria-hidden="true" /> Iniciar sesión
             </Link>
           )}
@@ -127,7 +127,7 @@ export default function Navbar() {
       {open && (
         <div
           id="mobile-menu"
-          className="animate-scale-in border-t border-slate-200 bg-white/95 px-4 pb-5 pt-3 shadow-md backdrop-blur-sm md:hidden"
+          className="animate-scale-in rounded-b-3xl border-t border-slate-200 bg-paper-50/95 px-4 pb-5 pt-3 shadow-xl backdrop-blur-xl md:hidden"
         >
           <div className="space-y-1">
             {publicLinks.map((link) => (
