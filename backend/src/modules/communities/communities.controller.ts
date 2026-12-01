@@ -1,11 +1,17 @@
 import { Request, Response, NextFunction } from 'express';
 import { CommunitiesService } from './communities.service';
+import { ForbiddenError } from '../../shared/errors';
 
 const service = new CommunitiesService();
 
 export class CommunitiesController {
   async list(req: Request, res: Response, next: NextFunction) {
-    try { res.json({ success: true, data: await service.list(req.query as any) }); } catch (e) { next(e); }
+    try {
+      if (req.query.active === 'all' && req.user?.role !== 'ADMIN') {
+        throw new ForbiddenError('Solo un administrador puede consultar comunidades inactivas');
+      }
+      res.json({ success: true, data: await service.list(req.query as any) });
+    } catch (e) { next(e); }
   }
   async getById(req: Request, res: Response, next: NextFunction) {
     try { res.json({ success: true, data: await service.getById(req.params.id) }); } catch (e) { next(e); }

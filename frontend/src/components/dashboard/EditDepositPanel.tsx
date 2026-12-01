@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileText, Save, UploadCloud, X } from 'lucide-react';
+import { FileText, Save, Trash2, UploadCloud, X } from 'lucide-react';
 import { depositApi, itemsApi } from '../../api/services';
 import { getErrorMessage } from '../../api/errors';
 import Alert from '../ui/Alert';
@@ -72,11 +72,20 @@ export default function EditDepositPanel({ itemId, onClose, onDone }: Props) {
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState('');
+  const [publishDirectly, setPublishDirectly] = useState(false);
   const [stage, setStage] = useState('');
   const { register, handleSubmit, watch, reset, formState: { errors } } = useForm<FormValues>({ resolver: zodResolver(schema) });
   const { data: item, isLoading, isError, error } = useQuery({
     queryKey: ['deposit-detail', itemId],
     queryFn: () => itemsApi.get(itemId),
+  });
+  const removeFile = useMutation({
+    mutationFn: (bitstreamId: string) => depositApi.removeFile(bitstreamId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['deposit-detail', itemId] });
+      queryClient.invalidateQueries({ queryKey: ['my-deposits'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-items'] });
+    },
   });
 
   useEffect(() => {
@@ -103,8 +112,8 @@ export default function EditDepositPanel({ itemId, onClose, onDone }: Props) {
         await depositApi.upload(itemId, file);
       }
       if (submit) {
-        setStage('Reenviando a revisión…');
-        await depositApi.submit(itemId);
+        setStage(publishDirectly ? 'Publicando documento…' : 'Enviando a revisión…');
+        await depositApi.submit(itemId, publishDirectly);
       }
       return submit ? 'Documento corregido y reenviado a revisión.' : 'Cambios guardados correctamente.';
     },
@@ -231,6 +240,27 @@ export default function EditDepositPanel({ itemId, onClose, onDone }: Props) {
             <p className="text-xs text-ink-soft/60">
               {primaryPdf ? `${primaryPdf.originalName} · ${formatBytes(primaryPdf.sizeBytes)}` : 'Sin archivo PDF adjunto.'}
             </p>
+            {(item.bitstreams ?? []).filter((bitstream) => bitstream.bundle === 'ORIGINAL').length > 0 && (
+              <ul className="mt-3 space-y-2">
+                {(item.bitstreams ?? []).filter((bitstream) => bitstream.bundle === 'ORIGINAL').map((bitstream) => (
+                  <li key={bitstream.id} className="flex items-center gap-2 rounded-lg border border-unior-900/10 bg-white px-3 py-2 text-xs">
+                    <FileText className="h-4 w-4 shrink-0 text-unior-700" aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate">{bitstream.originalName} · {formatBytes(bitstream.sizeBytes)}</span>
+                    <button
+                      type="button"
+                      disabled={removeFile.isPending}
+                      onClick={() => {
+                        if (window.confirm(`¿Eliminar el archivo ${bitstream.originalName}?`)) removeFile.mutate(bitstream.id);
+                      }}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-40"
+                      aria-label={`Eliminar archivo ${bitstream.originalName}`}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-full border border-unior-900/10 bg-white px-3 py-1.5 text-[11px] font-bold text-unior-900 shadow-sm transition hover:border-brand-400/50 hover:bg-brand-50 hover:text-brand-700">
               <UploadCloud className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" /> Reemplazar PDF
               <input type="file" accept="application/pdf,.pdf" className="sr-only" onChange={(event) => selectFile(event.target.files?.[0] ?? null)} />
@@ -238,8 +268,21 @@ export default function EditDepositPanel({ itemId, onClose, onDone }: Props) {
             {file && <p className="mt-2 text-[10px] font-semibold text-emerald-700">Nuevo archivo: {file.name} · {formatBytes(file.size)}</p>}
             {fileError && <p className="mt-2 text-[10px] font-semibold text-red-600">{fileError}</p>}
             <p className="mt-2 text-[10px] leading-4 text-ink-soft/40">El PDF anterior se conserva como versión histórica. Solo se permite PDF de hasta 20 MB.</p>
+            {removeFile.isError && <p className="mt-2 text-xs font-semibold text-red-700">{getErrorMessage(removeFile.error, 'No se pudo eliminar el archivo.')}</p>}
           </div>
         </div>
+
+        <fieldset className="space-y-2 rounded-2xl border border-unior-900/10 p-4">
+          <legend className="px-1 text-xs font-bold text-unior-950">Al guardar y enviar</legend>
+          <label className="flex items-start gap-2.5 text-xs">
+            <input type="radio" name="editSubmissionMode" checked={!publishDirectly} onChange={() => setPublishDirectly(false)} className="mt-0.5" />
+            <span><strong>Enviar a revisión</strong><span className="mt-0.5 block text-ink-soft/55">El comité evaluará los cambios antes de publicar.</span></span>
+          </label>
+          <label className="flex items-start gap-2.5 text-xs">
+            <input type="radio" name="editSubmissionMode" checked={publishDirectly} onChange={() => setPublishDirectly(true)} className="mt-0.5" />
+            <span><strong>Publicar directamente</strong><span className="mt-0.5 block text-ink-soft/55">Se publicará si cumple los requisitos obligatorios.</span></span>
+          </label>
+        </fieldset>
 
         {mutation.isError && <Alert tone="error" title="No se pudieron guardar los cambios">{getErrorMessage(mutation.error)}</Alert>}
         {stage && <Alert tone="info">{stage}</Alert>}
@@ -247,7 +290,7 @@ export default function EditDepositPanel({ itemId, onClose, onDone }: Props) {
 
       <div className="flex flex-wrap gap-2 border-t border-unior-900/10 bg-paper-50/70 px-5 py-4 sm:px-6">
         <button type="submit" disabled={mutation.isPending || Boolean(fileError)} className="btn-primary px-4 py-2 text-xs">
-          <Save className="h-3.5 w-3.5" aria-hidden="true" /> {mutation.isPending ? 'Procesando…' : 'Guardar y reenviar'}
+          <Save className="h-3.5 w-3.5" aria-hidden="true" /> {mutation.isPending ? 'Procesando…' : publishDirectly ? 'Guardar y publicar' : 'Guardar y reenviar'}
         </button>
         <button
           type="button"

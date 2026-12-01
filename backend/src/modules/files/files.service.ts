@@ -125,16 +125,42 @@ export class FilesService {
     return { content, name: b.originalName, mime: b.mimeType || 'application/pdf' };
   }
 
-  async remove(bitstreamId: string) {
-    const bitstream = await prisma.bitstream.findUnique({
-      where: { id: bitstreamId },
-      select: { id: true, filePath: true, item: { select: { status: true } } },
+  async remove(bitstreamId: string, requester: { id: string; role: string }) {
+    const removedPath = await prisma.$transaction(async (tx) => {
+      const bitstream = await tx.bitstream.findUnique({
+        where: { id: bitstreamId },
+        select: {
+          id: true,
+          itemId: true,
+          filePath: true,
+          bundle: true,
+          isPrimary: true,
+          item: { select: { status: true, creatorId: true } },
+        },
+      });
+      if (!bitstream) throw new NotFoundError('Archivo no encontrado');
+      if (requester.role !== 'ADMIN' && bitstream.item.creatorId !== requester.id) {
+        throw new ForbiddenError('No autorizado para eliminar este archivo');
+      }
+      if (bitstream.item.status !== ItemStatus.BORRADOR && bitstream.item.status !== ItemStatus.OBSERVADO) {
+        throw new AppError('Solo se pueden eliminar archivos de borradores u observados', 409, 'INVALID_STATE');
+      }
+      const root = path.resolve(env.storageRoot);
+      const absolutePath = path.resolve(root, bitstream.filePath);
+      if (!absolutePath.startsWith(`${root}${path.sep}`)) {
+        throw new AppError('Ruta de archivo inválida', 400, 'INVALID_PATH');
+      }
+      await tx.bitstream.delete({ where: { id: bitstreamId } });
+      if (bitstream.bundle === BitstreamBundle.ORIGINAL && bitstream.isPrimary) {
+        const replacement = await tx.bitstream.findFirst({
+          where: { itemId: bitstream.itemId, bundle: BitstreamBundle.ORIGINAL },
+          orderBy: { createdAt: 'desc' },
+          select: { id: true },
+        });
+        if (replacement) await tx.bitstream.update({ where: { id: replacement.id }, data: { isPrimary: true } });
+      }
+      return absolutePath;
     });
-    if (!bitstream) throw new NotFoundError('Archivo no encontrado');
-    if (bitstream.item.status !== ItemStatus.BORRADOR && bitstream.item.status !== ItemStatus.OBSERVADO) {
-      throw new AppError('Solo se pueden eliminar archivos de borradores u observados', 409, 'INVALID_STATE');
-    }
-    await prisma.bitstream.delete({ where: { id: bitstreamId } });
-    removeFileSafe(path.resolve(env.storageRoot, bitstream.filePath));
+    removeFileSafe(removedPath);
   }
 }

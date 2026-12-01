@@ -45,6 +45,9 @@ export class FilesController {
   }
 
   async remove(req: Request, res: Response, next: NextFunction) {
-    try { await service.remove(req.params.bitstreamId); res.status(204).send(); } catch (e) { next(e); }
+    try {
+      await service.remove(req.params.bitstreamId, { id: req.user!.id, role: req.user!.role });
+      res.status(204).send();
+    } catch (e) { next(e); }
   }
 }

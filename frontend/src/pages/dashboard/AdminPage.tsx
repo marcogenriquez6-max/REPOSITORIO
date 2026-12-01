@@ -4,14 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, ClipboardCheck, Download, FileText, Pencil, Search, Trash2, Users, type LucideIcon } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import EditDepositPanel from '../../components/dashboard/EditDepositPanel';
-import { adminApi, itemsApi, catalogApi, usersApi } from '../../api/services';
+import { adminApi, itemsApi, catalogApi, usersApi, reviewApi } from '../../api/services';
 import { getErrorMessage } from '../../api/errors';
 import { useToast } from '../../components/ui/Toast';
 import { TableSkeleton } from '../../components/ui/Skeleton';
 import { formatDate, itemTitle, ROLE_LABELS, STATUS_LABELS } from '../../lib/format';
 import type { Item, ItemStatus, User } from '../../types';
-
-const reviewableStatuses: ItemStatus[] = ['EN_REVISION', 'OBSERVADO'];
 
 const ROLE_BADGES: Record<User['role'], string> = {
   ADMIN: 'badge-navy',
@@ -37,7 +35,9 @@ export default function AdminPage() {
   const [newUserRole, setNewUserRole] = useState('DEPOSITANTE');
   const [newUserPassword, setNewUserPassword] = useState('');
   const [userSearch, setUserSearch] = useState('');
+  const [userPage, setUserPage] = useState(1);
   const [itemSearch, setItemSearch] = useState('');
+  const [itemPage, setItemPage] = useState(1);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const { data: stats, isLoading: statsLoading } = useQuery({ queryKey: ['admin-stats'], queryFn: adminApi.stats });
   const { data: communities = [] } = useQuery({
@@ -45,23 +45,38 @@ export default function AdminPage() {
     queryFn: () => catalogApi.communities({ active: 'all', includeParents: true }),
   });
   const { data: usersData, isLoading: usersLoading } = useQuery({
-    queryKey: ['admin-users', userSearch],
-    queryFn: () => adminApi.users({ q: userSearch || undefined, limit: 100 }),
+    queryKey: ['admin-users', userSearch, userPage],
+    queryFn: () => adminApi.users({ q: userSearch || undefined, page: userPage, limit: 20 }),
+  });
+  const { data: reviewerUsers = [] } = useQuery({
+    queryKey: ['admin-reviewers'],
+    queryFn: async () => {
+      const [reviewers, admins] = await Promise.all([
+        adminApi.users({ role: 'REVISOR', limit: 100 }),
+        adminApi.users({ role: 'ADMIN', limit: 100 }),
+      ]);
+      return [...reviewers.users, ...admins.users].filter((user) => user.isActive);
+    },
+  });
+  const { data: reviewInbox, isLoading: reviewInboxLoading } = useQuery({
+    queryKey: ['admin-reviewable-items', itemSearch],
+    queryFn: () => reviewApi.inbox({ q: itemSearch || undefined, limit: 100 }),
   });
   const { data: itemsData, isLoading: itemsLoading } = useQuery({
-    queryKey: ['admin-items', itemSearch],
-    queryFn: () => itemsApi.list({ limit: 100, q: itemSearch || undefined }),
+    queryKey: ['admin-items', itemSearch, itemPage],
+    queryFn: () => itemsApi.list({ page: itemPage, limit: 20, q: itemSearch || undefined }),
   });
   const { data: collections = [] } = useQuery({
-    queryKey: ['collections'],
+    queryKey: ['collections', 'admin'],
     queryFn: () => catalogApi.collections(undefined, 'all'),
   });
 
   const updateUser = useMutation({
-    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => usersApi.update(id, { isActive }),
+    mutationFn: ({ id, data }: { id: string; data: Parameters<typeof usersApi.update>[1] }) => usersApi.update(id, data),
     onSuccess: () => {
-      notify('Estado del usuario actualizado.', 'success');
+      notify('Usuario actualizado correctamente.', 'success');
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-reviewers'] });
     },
     onError: (error) => notify(getErrorMessage(error, 'No se pudo actualizar el usuario'), 'error'),
   });
@@ -147,6 +162,7 @@ export default function AdminPage() {
     onSuccess: () => {
       notify('Revisor asignado correctamente. Ya puede acceder al documento desde su bandeja.', 'success');
       queryClient.invalidateQueries({ queryKey: ['admin-items'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-reviewable-items'] });
       queryClient.invalidateQueries({ queryKey: ['review-inbox'] });
     },
     onError: (error) => notify(getErrorMessage(error, 'No se pudo asignar el revisor'), 'error'),
@@ -191,11 +207,8 @@ export default function AdminPage() {
   });
 
   const users = usersData?.users ?? [];
-  const reviewers = users.filter((user) => user.role === 'REVISOR' || user.role === 'ADMIN');
-  const reviewableItems = useMemo(
-    () => (itemsData?.items ?? []).filter((item) => reviewableStatuses.includes(item.status)),
-    [itemsData]
-  );
+  const reviewers = reviewerUsers;
+  const reviewableItems = useMemo(() => reviewInbox?.items ?? [], [reviewInbox]);
   const selectedItem = reviewableItems.find((item) => item.id === itemId);
 
   const count = (status: ItemStatus) => Number(stats?.byStatus[status] ?? 0);
@@ -262,7 +275,7 @@ export default function AdminPage() {
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft/40" aria-hidden="true" />
                 <input
                   value={itemSearch}
-                  onChange={(event) => setItemSearch(event.target.value)}
+                  onChange={(event) => { setItemSearch(event.target.value); setItemPage(1); }}
                   className="input py-2 pl-9"
                   placeholder="Buscar documentos…"
                   aria-label="Buscar documentos"
@@ -272,7 +285,7 @@ export default function AdminPage() {
             </div>
           </div>
 
-          {itemsLoading ? (
+          {reviewInboxLoading ? (
             <TableSkeleton rows={2} />
           ) : reviewableItems.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-unior-900/15 bg-paper-50/60 p-5 text-sm text-ink-soft/55">
@@ -333,7 +346,7 @@ export default function AdminPage() {
               <span className="label">Comunidad padre</span>
               <select value={newCommunityParent} onChange={(event) => setNewCommunityParent(event.target.value)} className="input mt-2">
                 <option value="">Ninguna — nivel principal</option>
-                {communities.map((community) => <option key={community.id} value={community.id}>{community.name}</option>)}
+                {communities.filter((community) => community.isActive).map((community) => <option key={community.id} value={community.id}>{community.name}</option>)}
               </select>
             </label>
             <button type="submit" disabled={createCommunity.isPending} className="btn-primary">
@@ -387,7 +400,7 @@ export default function AdminPage() {
               <span className="label">Comunidad</span>
               <select value={newCollectionCommunity} onChange={(event) => setNewCollectionCommunity(event.target.value)} required className="input mt-2">
                 <option value="">Seleccione una comunidad…</option>
-                {communities.map((community) => <option key={community.id} value={community.id}>{community.name}</option>)}
+                {communities.filter((community) => community.isActive).map((community) => <option key={community.id} value={community.id}>{community.name}</option>)}
               </select>
             </label>
             <button type="submit" disabled={createCollection.isPending} className="btn-primary">
@@ -506,7 +519,7 @@ export default function AdminPage() {
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft/40" aria-hidden="true" />
               <input
                 value={itemSearch}
-                onChange={(event) => setItemSearch(event.target.value)}
+                onChange={(event) => { setItemSearch(event.target.value); setItemPage(1); }}
                 className="input min-w-56 py-2 pl-9"
                 placeholder="Buscar por título…"
                 aria-label="Buscar documentos del repositorio"
@@ -558,6 +571,15 @@ export default function AdminPage() {
               </table>
             </div>
           )}
+          {itemsData && itemsData.pagination.pages > 1 && (
+            <div className="flex items-center justify-between border-t border-unior-900/10 px-5 py-3 text-xs text-ink-soft/55">
+              <span>Página {itemsData.pagination.page} de {itemsData.pagination.pages}</span>
+              <div className="flex gap-2">
+                <button type="button" disabled={itemPage <= 1} onClick={() => setItemPage((page) => page - 1)} className="btn-secondary !px-3 !py-1.5 disabled:opacity-40">Anterior</button>
+                <button type="button" disabled={itemPage >= itemsData.pagination.pages} onClick={() => setItemPage((page) => page + 1)} className="btn-secondary !px-3 !py-1.5 disabled:opacity-40">Siguiente</button>
+              </div>
+            </div>
+          )}
         </section>
 
         <section className="card card-body">
@@ -600,14 +622,14 @@ export default function AdminPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-unior-900/10 bg-paper-50/60 px-5 py-4">
             <div>
               <h2 className="section-title">Usuarios del sistema</h2>
-              <p className="mt-0.5 text-[11px] text-ink-soft/45">{users.length} cuentas registradas</p>
+              <p className="mt-0.5 text-[11px] text-ink-soft/45">{usersData?.pagination.total ?? 0} cuentas registradas</p>
             </div>
             <div className="flex items-center gap-2">
               <label className="relative">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft/40" aria-hidden="true" />
                 <input
                   value={userSearch}
-                  onChange={(event) => setUserSearch(event.target.value)}
+                  onChange={(event) => { setUserSearch(event.target.value); setUserPage(1); }}
                   className="input min-w-56 py-2 pl-9"
                   placeholder="Buscar usuarios…"
                   aria-label="Buscar usuarios"
@@ -637,11 +659,8 @@ export default function AdminPage() {
                   <UserRow
                     key={user.id}
                     user={user}
-                    onToggle={(isActive) => updateUser.mutate({ id: user.id, isActive })}
-                    onEdit={(data) => usersApi.update(user.id, data).then(() => {
-                      notify('Usuario actualizado correctamente.', 'success');
-                      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
-                    }).catch((error) => notify(getErrorMessage(error, 'No se pudo actualizar el usuario'), 'error'))}
+                    onToggle={(isActive) => updateUser.mutate({ id: user.id, data: { isActive } })}
+                    onEdit={async (data) => { await updateUser.mutateAsync({ id: user.id, data }); }}
                     onDelete={() => {
                       if (window.confirm(`¿Eliminar el usuario ${user.fullName}?`)) removeUser.mutate(user.id);
                     }}
@@ -650,6 +669,15 @@ export default function AdminPage() {
               </tbody>
             </table>
           </div>
+          {usersData && usersData.pagination.pages > 1 && (
+            <div className="flex items-center justify-between border-t border-unior-900/10 px-5 py-3 text-xs text-ink-soft/55">
+              <span>Página {usersData.pagination.page} de {usersData.pagination.pages}</span>
+              <div className="flex gap-2">
+                <button type="button" disabled={userPage <= 1} onClick={() => setUserPage((page) => page - 1)} className="btn-secondary !px-3 !py-1.5 disabled:opacity-40">Anterior</button>
+                <button type="button" disabled={userPage >= usersData.pagination.pages} onClick={() => setUserPage((page) => page + 1)} className="btn-secondary !px-3 !py-1.5 disabled:opacity-40">Siguiente</button>
+              </div>
+            </div>
+          )}
         </section>
       </main>
     </div>

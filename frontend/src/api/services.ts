@@ -77,6 +77,7 @@ export const depositApi = {
   },
   submit: async (itemId: string, publishDirectly = false): Promise<any> =>
     unwrap(await api.post(`/workflow/items/${itemId}/submit`, { publishDirectly })),
+  removeFile: async (bitstreamId: string): Promise<void> => { await api.delete(`/files/${bitstreamId}`); },
 };
 
 export const adminApi = {

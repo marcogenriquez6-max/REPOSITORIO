@@ -19,15 +19,16 @@ export class CollectionsService {
   async getById(id: string) {
     const collection = await prisma.collection.findUnique({
       where: { id },
-      include: { community: { select: { id: true, name: true, parentId: true } } },
+      include: { community: { select: { id: true, name: true, parentId: true, isActive: true } } },
     });
     if (!collection) throw new NotFoundError('Colección no encontrada');
     return collection;
   }
 
   async create(dto: CreateCollectionDto) {
-    const community = await prisma.community.findUnique({ where: { id: dto.communityId }, select: { id: true } });
+    const community = await prisma.community.findUnique({ where: { id: dto.communityId }, select: { id: true, isActive: true } });
     if (!community) throw new NotFoundError('Comunidad no encontrada');
+    if (!community.isActive) throw new AppError('No se puede crear una colección dentro de una comunidad inactiva', 409, 'INACTIVE_PARENT');
     const slug = slugify(dto.name);
     const exists = await prisma.collection.findFirst({ where: { slug, communityId: dto.communityId } });
     if (exists) throw new AppError('Ya existe una colección con ese nombre en la comunidad', 409, 'DUPLICATE_SLUG');
@@ -46,12 +47,23 @@ export class CollectionsService {
   }
 
   async update(id: string, dto: UpdateCollectionDto) {
-    await this.getById(id);
+    const current = await this.getById(id);
+    const slug = dto.name ? slugify(dto.name) : current.slug;
+    if (dto.name) {
+      const duplicate = await prisma.collection.findFirst({
+        where: { id: { not: id }, communityId: current.communityId, slug },
+        select: { id: true },
+      });
+      if (duplicate) throw new AppError('Ya existe una colección con ese nombre en la comunidad', 409, 'DUPLICATE_SLUG');
+    }
+    if (dto.isActive === true && !current.community.isActive) {
+      throw new AppError('No se puede activar una colección dentro de una comunidad inactiva', 409, 'INACTIVE_PARENT');
+    }
     return prisma.collection.update({
       where: { id },
       data: {
         name: dto.name,
-        slug: dto.name ? slugify(dto.name) : undefined,
+        slug: dto.name ? slug : undefined,
         shortDescription: dto.shortDescription,
         licenseText: dto.licenseText,
         workflowEnabled: dto.workflowEnabled,

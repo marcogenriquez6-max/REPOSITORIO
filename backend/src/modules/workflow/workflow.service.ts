@@ -7,7 +7,7 @@ import { CHECK_DEFS, computeChecks, type ItemForChecks } from '../review/checks'
 const ALLOWED: Record<ItemStatus, ItemStatus[]> = {
   [ItemStatus.BORRADOR]: [ItemStatus.EN_REVISION, ItemStatus.PUBLICADO],
   [ItemStatus.EN_REVISION]: [ItemStatus.OBSERVADO, ItemStatus.PUBLICADO, ItemStatus.EMBARGADO],
-  [ItemStatus.OBSERVADO]: [ItemStatus.EN_REVISION],
+  [ItemStatus.OBSERVADO]: [ItemStatus.EN_REVISION, ItemStatus.PUBLICADO],
   [ItemStatus.PUBLICADO]: [ItemStatus.EMBARGADO],
   [ItemStatus.EMBARGADO]: [ItemStatus.PUBLICADO],
 };
