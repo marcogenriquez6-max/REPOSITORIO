@@ -26,8 +26,9 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/prisma ./prisma
 COPY --from=frontend-build /app/dist ./frontend-dist
 COPY backend/package*.json ./
+COPY start.sh ./start.sh
 RUN mkdir -p /app/storage && chown -R node:node /app/storage
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD node -e "const http=require('http');const prefix=process.env.API_PREFIX||'/api/v1';http.get('http://127.0.0.1:'+(process.env.PORT||8080)+prefix+'/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
-CMD ["node", "dist/app.js"]
+CMD ["sh", "start.sh"]

@@ -1,0 +1,8 @@
+{
+  "name": "unior-repositorio",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix backend ci && npm --prefix backend run prisma:generate && npm --prefix backend run build:prod && npm --prefix frontend ci && npm --prefix frontend run build && mkdir -p backend/frontend-dist && cp -R frontend/dist/. backend/frontend-dist/",
+    "start": "sh start.sh"
+  }
+}
