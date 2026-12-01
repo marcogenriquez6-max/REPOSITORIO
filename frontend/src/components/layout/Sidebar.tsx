@@ -12,7 +12,7 @@ interface SidebarLink {
 }
 
 const links: SidebarLink[] = [
-  { to: '/dashboard',        label: 'Mis depósitos',      roles: ['DEPOSITANTE', 'REVISOR', 'ADMIN'], icon: LayoutDashboard, end: true },
+  { to: '/dashboard',        label: 'Mis depósitos',      roles: ['DEPOSITANTE'],                     icon: LayoutDashboard, end: true },
   { to: '/dashboard/review', label: 'Bandeja de revisión', roles: ['REVISOR', 'ADMIN'],                icon: ClipboardCheck },
   { to: '/dashboard/admin',  label: 'Administración',      roles: ['ADMIN'],                           icon: Settings },
 ];

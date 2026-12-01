@@ -16,4 +16,7 @@ export class CollectionsController {
   async update(req: Request, res: Response, next: NextFunction) {
     try { res.json({ success: true, data: await service.update(req.params.id, req.body) }); } catch (e) { next(e); }
   }
+  async remove(req: Request, res: Response, next: NextFunction) {
+    try { await service.remove(req.params.id); res.status(204).send(); } catch (e) { next(e); }
+  }
 }

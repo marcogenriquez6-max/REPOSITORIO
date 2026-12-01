@@ -71,7 +71,7 @@ export default function App() {
               <Route path="/communities" element={<CommunitiesPage />} />
               <Route path="/items/:id" element={<ItemDetailPage />} />
               <Route path="/login" element={<LoginPage />} />
-              <Route path="/dashboard" element={<PrivateRoute><MyDepositsPage /></PrivateRoute>} />
+              <Route path="/dashboard" element={<PrivateRoute roles={['DEPOSITANTE']}><MyDepositsPage /></PrivateRoute>} />
               <Route path="/dashboard/review" element={<PrivateRoute roles={['REVISOR', 'ADMIN']}><ReviewInboxPage /></PrivateRoute>} />
               <Route path="/dashboard/review/:itemId" element={<PrivateRoute roles={['REVISOR', 'ADMIN']}><ReviewDetailPage /></PrivateRoute>} />
               <Route path="/dashboard/admin" element={<PrivateRoute roles={['ADMIN']}><AdminPage /></PrivateRoute>} />

@@ -6,7 +6,8 @@ import { CreateCollectionDto, ListCollectionsDto, UpdateCollectionDto } from './
 
 export class CollectionsService {
   async list(query: ListCollectionsDto) {
-    const where: Prisma.CollectionWhereInput = { isActive: query.active !== 'false' };
+    const where: Prisma.CollectionWhereInput = {};
+    if (query.active !== 'all') where.isActive = query.active !== 'false';
     if (query.communityId) where.communityId = query.communityId;
     return prisma.collection.findMany({
       where,
@@ -38,6 +39,7 @@ export class CollectionsService {
         shortDescription: dto.shortDescription,
         licenseText: dto.licenseText,
         workflowEnabled: dto.workflowEnabled,
+        isActive: dto.isActive ?? true,
         sortOrder: dto.sortOrder,
       },
     });
@@ -53,8 +55,21 @@ export class CollectionsService {
         shortDescription: dto.shortDescription,
         licenseText: dto.licenseText,
         workflowEnabled: dto.workflowEnabled,
+        isActive: dto.isActive,
         sortOrder: dto.sortOrder,
       },
     });
+  }
+
+  async remove(id: string) {
+    const collection = await prisma.collection.findUnique({
+      where: { id },
+      include: { _count: { select: { items: true } } },
+    });
+    if (!collection) throw new NotFoundError('Colección no encontrada');
+    if (collection._count.items > 0) {
+      throw new AppError('La colección tiene documentos asociados', 409, 'COLLECTION_HAS_ITEMS');
+    }
+    await prisma.collection.delete({ where: { id } });
   }
 }

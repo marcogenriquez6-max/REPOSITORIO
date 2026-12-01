@@ -49,6 +49,7 @@ export default function UploadWizard({ onDone, onCancel }: { onDone: (message: s
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState('');
   const [dragging, setDragging] = useState(false);
+  const [publishDirectly, setPublishDirectly] = useState(false);
   const [stage, setStage] = useState('');
   const { register, handleSubmit, watch, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -84,7 +85,7 @@ export default function UploadWizard({ onDone, onCancel }: { onDone: (message: s
         uploadedRef.current = true;
       }
       setStage('Enviando a revisión…');
-      await depositApi.submit(itemId);
+      await depositApi.submit(itemId, publishDirectly);
       return itemId;
     },
     onSuccess: () => {
@@ -259,6 +260,24 @@ export default function UploadWizard({ onDone, onCancel }: { onDone: (message: s
           {fileError && <p className="text-sm font-semibold text-red-700" role="alert">{fileError}</p>}
         </section>
 
+        <fieldset className="space-y-3 rounded-2xl border border-slate-200 p-4 sm:p-5">
+          <legend className="px-1 text-sm font-bold text-unior-950">Tipo de envío</legend>
+          <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${!publishDirectly ? 'border-unior-500 bg-unior-50' : 'border-slate-200'}`}>
+            <input type="radio" name="submissionMode" checked={!publishDirectly} onChange={() => setPublishDirectly(false)} className="mt-1" />
+            <span>
+              <span className="block text-sm font-bold text-unior-950">Enviar a revisión</span>
+              <span className="mt-1 block text-xs leading-5 text-slate-500">El revisor evaluará el documento antes de publicarlo.</span>
+            </span>
+          </label>
+          <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${publishDirectly ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200'}`}>
+            <input type="radio" name="submissionMode" checked={publishDirectly} onChange={() => setPublishDirectly(true)} className="mt-1" />
+            <span>
+              <span className="block text-sm font-bold text-unior-950">Publicar directamente</span>
+              <span className="mt-1 block text-xs leading-5 text-slate-500">El documento se publica sin pasar por revisión si cumple todos los requisitos.</span>
+            </span>
+          </label>
+        </fieldset>
+
         {mutation.isError && <Alert tone="error" title="No se pudo completar el depósito">{getErrorMessage(mutation.error)}</Alert>}
         {stage && <Alert tone="info">{stage}</Alert>}
       </div>
@@ -268,7 +287,7 @@ export default function UploadWizard({ onDone, onCancel }: { onDone: (message: s
         <div className="flex flex-col-reverse gap-2 sm:flex-row">
           {onCancel && <button type="button" onClick={onCancel} className="btn-secondary px-4 py-2.5 text-sm" disabled={mutation.isPending}>Cancelar</button>}
           <button type="submit" disabled={mutation.isPending} className="btn-primary px-4 py-2.5 text-sm">
-            <Send className="h-4 w-4" aria-hidden="true" /> {mutation.isPending ? (stage || 'Procesando…') : 'Enviar a revisión'}
+            <Send className="h-4 w-4" aria-hidden="true" /> {mutation.isPending ? (stage || 'Procesando…') : (publishDirectly ? 'Publicar documento' : 'Enviar a revisión')}
           </button>
         </div>
       </div>

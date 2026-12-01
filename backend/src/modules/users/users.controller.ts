@@ -19,4 +19,7 @@ export class UsersController {
   async assignFaculties(req: Request, res: Response, next: NextFunction) {
     try { res.json({ success: true, data: await service.assignFaculties(req.params.id, req.body.communityIds) }); } catch (e) { next(e); }
   }
+  async remove(req: Request, res: Response, next: NextFunction) {
+    try { await service.remove(req.params.id); res.status(204).send(); } catch (e) { next(e); }
+  }
 }

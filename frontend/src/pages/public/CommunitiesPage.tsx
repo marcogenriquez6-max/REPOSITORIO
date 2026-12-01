@@ -15,7 +15,10 @@ export default function CommunitiesPage() {
   const [name, setName] = useState('');
   const [communityId, setCommunityId] = useState('');
   const [error, setError] = useState('');
-  const { data: communities = [], isLoading } = useQuery({ queryKey: ['communities'], queryFn: catalogApi.communities });
+  const { data: communities = [], isLoading } = useQuery({
+    queryKey: ['communities', 'hierarchy'],
+    queryFn: () => catalogApi.communities({ includeParents: true }),
+  });
   const { data: collections = [] } = useQuery({ queryKey: ['collections'], queryFn: () => catalogApi.collections() });
 
   const createCollection = async (event: React.FormEvent) => {
@@ -85,7 +88,8 @@ export default function CommunitiesPage() {
 
       <div className="space-y-5">
         {roots.map((community) => {
-          const communityCollections = collections.filter((collection) => collection.communityId === community.id);
+          const descendantIds = getCommunityBranchIds(community.id, communities);
+          const communityCollections = collections.filter((collection) => descendantIds.includes(collection.communityId ?? ''));
 
           return (
             <section key={community.id} className="community-card card overflow-hidden">
@@ -129,7 +133,12 @@ export default function CommunitiesPage() {
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-300/20 text-brand-600">
                             <FolderOpen className="h-4 w-4" aria-hidden="true" />
                           </span>
-                          <span className="block min-w-0 text-sm font-bold text-unior-950 group-hover:text-unior-700">{collection.name}</span>
+                          <span className="block min-w-0">
+                            <span className="block text-sm font-bold text-unior-950 group-hover:text-unior-700">{collection.name}</span>
+                            {collection.community?.name && collection.community.id !== community.id && (
+                              <span className="mt-1 block truncate text-[10px] font-medium text-ink-soft/45">{collection.community.name}</span>
+                            )}
+                          </span>
                         </Link>
                       ))}
                     </div>
@@ -208,6 +217,21 @@ export default function CommunitiesPage() {
       )}
     </main>
   );
+}
+
+function getCommunityBranchIds(rootId: string, communities: Array<{ id: string; parentId?: string | null }>): string[] {
+  const ids = [rootId];
+  let added = true;
+  while (added) {
+    added = false;
+    for (const community of communities) {
+      if (community.parentId && ids.includes(community.parentId) && !ids.includes(community.id)) {
+        ids.push(community.id);
+        added = true;
+      }
+    }
+  }
+  return ids;
 }
 
 function SummaryStat({ icon, value, label }: { icon: ReactNode; value: number; label: string }) {

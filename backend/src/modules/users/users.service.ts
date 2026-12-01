@@ -50,10 +50,21 @@ export class UsersService {
   }
 
   async update(id: string, dto: UpdateUserDto) {
-    await this.getById(id);
+    const current = await this.getById(id);
+    if (dto.email && dto.email !== current.email) {
+      const exists = await prisma.user.findUnique({ where: { email: dto.email }, select: { id: true } });
+      if (exists && exists.id !== id) throw new AppError('El correo ya está registrado', 409, 'DUPLICATE_EMAIL');
+    }
+    const data: Prisma.UserUpdateInput = {
+      email: dto.email,
+      fullName: dto.fullName,
+      role: dto.role,
+      isActive: dto.isActive,
+    };
+    if (dto.password) data.passwordHash = await bcrypt.hash(dto.password, 10);
     return prisma.user.update({
       where: { id },
-      data: dto,
+      data,
       select: { id: true, email: true, fullName: true, role: true, isActive: true },
     });
   }
@@ -67,5 +78,24 @@ export class UsersService {
       await tx.userFaculty.createMany({ data: communityIds.map((communityId) => ({ userId: id, communityId })) });
       return this.getById(id);
     });
+  }
+
+  async remove(id: string) {
+    await this.getById(id);
+    const references = await prisma.user.count({
+      where: {
+        id,
+        OR: [
+          { createdItems: { some: {} } },
+          { assignedItems: { some: {} } },
+          { workflowLogs: { some: {} } },
+          { reviewChecks: { some: {} } },
+          { observations: { some: {} } },
+          { resolvedObservations: { some: {} } },
+        ],
+      },
+    });
+    if (references > 0) throw new AppError('El usuario tiene registros asociados. Desactívelo en lugar de eliminarlo', 409, 'USER_HAS_REFERENCES');
+    await prisma.user.delete({ where: { id } });
   }
 }

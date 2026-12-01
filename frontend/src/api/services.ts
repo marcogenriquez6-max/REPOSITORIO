@@ -38,14 +38,24 @@ export const itemsApi = {
     unwrap(await api.post('/items', data)),
   updateMetadata: async (id: string, metadata: Array<{ schema?: string; element: string; qualifier?: string | null; value: string }>): Promise<Item> =>
     unwrap(await api.patch(`/items/${id}/metadata`, { metadata })),
+  remove: async (id: string): Promise<void> => { await api.delete(`/items/${id}`); },
 };
 
 export const catalogApi = {
-  communities: async (): Promise<Community[]> => unwrap(await api.get('/communities')),
-  collections: async (communityId?: string): Promise<Collection[]> =>
-    unwrap(await api.get('/collections', { params: communityId ? { communityId } : undefined })),
+  communities: async (options: { active?: 'true' | 'false' | 'all'; includeParents?: boolean } = {}): Promise<Community[]> =>
+    unwrap(await api.get('/communities', { params: options })),
+  collections: async (communityId?: string, active?: 'true' | 'false' | 'all'): Promise<Collection[]> =>
+    unwrap(await api.get('/collections', { params: { communityId, active } })),
   createCollection: async (data: { name: string; communityId: string }): Promise<Collection> =>
     unwrap(await api.post('/collections', data)),
+  updateCollection: async (id: string, data: Partial<{ name: string; shortDescription: string; licenseText: string; workflowEnabled: boolean; isActive: boolean; sortOrder: number }>): Promise<Collection> =>
+    unwrap(await api.patch(`/collections/${id}`, data)),
+  deleteCollection: async (id: string): Promise<void> => { await api.delete(`/collections/${id}`); },
+  createCommunity: async (data: { name: string; parentId?: string | null; shortDescription?: string; isActive?: boolean; sortOrder?: number }): Promise<Community> =>
+    unwrap(await api.post('/communities', data)),
+  updateCommunity: async (id: string, data: Partial<{ name: string; parentId: string | null; shortDescription: string; isActive: boolean; sortOrder: number }>): Promise<Community> =>
+    unwrap(await api.patch(`/communities/${id}`, data)),
+  deleteCommunity: async (id: string): Promise<void> => { await api.delete(`/communities/${id}`); },
   facets: async (): Promise<FacetsResponse> => unwrap(await api.get('/discovery/facets')),
   stats: async (): Promise<StatsOverview> => unwrap(await api.get('/stats/overview')),
 };
@@ -53,6 +63,9 @@ export const catalogApi = {
 export const usersApi = {
   create: async (data: { email: string; fullName: string; role: string; password: string }): Promise<User> =>
     unwrap(await api.post('/users', data)),
+  update: async (id: string, data: Partial<{ email: string; fullName: string; role: string; isActive: boolean; password: string }>): Promise<User> =>
+    unwrap(await api.patch(`/users/${id}`, data)),
+  remove: async (id: string): Promise<void> => { await api.delete(`/users/${id}`); },
 };
 
 export const depositApi = {
@@ -62,12 +75,13 @@ export const depositApi = {
     form.append('bundle', bundle);
     return unwrap(await api.post(`/files/items/${itemId}`, form, { headers: { 'Content-Type': 'multipart/form-data' } }));
   },
-  submit: async (itemId: string): Promise<any> => unwrap(await api.post(`/workflow/items/${itemId}/submit`)),
+  submit: async (itemId: string, publishDirectly = false): Promise<any> =>
+    unwrap(await api.post(`/workflow/items/${itemId}/submit`, { publishDirectly })),
 };
 
 export const adminApi = {
   stats: async (): Promise<AdminStats> => unwrap(await api.get('/stats/admin')),
-  users: async (): Promise<{ users: User[]; pagination: Pagination }> => unwrap(await api.get('/users')),
+  users: async (params: ListParams = {}): Promise<{ users: User[]; pagination: Pagination }> => unwrap(await api.get('/users', { params })),
   assignReviewer: async (itemId: string, reviewerId: string): Promise<any> =>
     unwrap(await api.patch(`/items/${itemId}/assign-reviewer`, { reviewerId })),
 };

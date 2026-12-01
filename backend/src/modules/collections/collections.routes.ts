@@ -12,5 +12,6 @@ router.get('/', optionalAuthenticate, validate(listCollectionsSchema, 'query'), 
 router.get('/:id', optionalAuthenticate, (req, res, next) => controller.getById(req, res, next));
 router.post('/', authenticate, authorize('ADMIN'), validate(createCollectionSchema), (req, res, next) => controller.create(req, res, next));
 router.patch('/:id', authenticate, authorize('ADMIN'), validate(updateCollectionSchema), (req, res, next) => controller.update(req, res, next));
+router.delete('/:id', authenticate, authorize('ADMIN'), (req, res, next) => controller.remove(req, res, next));
 
 export default router;

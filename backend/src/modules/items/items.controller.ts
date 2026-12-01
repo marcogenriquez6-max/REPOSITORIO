@@ -40,4 +40,8 @@ export class ItemsController {
       res.json({ success: true, data });
     } catch (e) { next(e); }
   }
+
+  async remove(req: Request, res: Response, next: NextFunction) {
+    try { await service.remove(req.params.id); res.status(204).send(); } catch (e) { next(e); }
+  }
 }

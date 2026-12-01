@@ -68,7 +68,7 @@ export default function SearchPage() {
     queryFn: () => itemsApi.list(query),
     placeholderData: (previousData) => previousData,
   });
-  const { data: communities = [] } = useQuery({ queryKey: ['communities'], queryFn: catalogApi.communities });
+  const { data: communities = [] } = useQuery({ queryKey: ['communities'], queryFn: () => catalogApi.communities() });
   const { data: collections = [] } = useQuery({ queryKey: ['collections'], queryFn: () => catalogApi.collections() });
   const { data: facetData } = useQuery({ queryKey: ['public-facets'], queryFn: catalogApi.facets });
 

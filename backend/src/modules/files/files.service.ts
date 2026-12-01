@@ -124,4 +124,17 @@ export class FilesService {
     await prisma.bitstream.update({ where: { id: b.id }, data: { downloadCount: { increment: 1 } } });
     return { content, name: b.originalName, mime: b.mimeType || 'application/pdf' };
   }
+
+  async remove(bitstreamId: string) {
+    const bitstream = await prisma.bitstream.findUnique({
+      where: { id: bitstreamId },
+      select: { id: true, filePath: true, item: { select: { status: true } } },
+    });
+    if (!bitstream) throw new NotFoundError('Archivo no encontrado');
+    if (bitstream.item.status !== ItemStatus.BORRADOR && bitstream.item.status !== ItemStatus.OBSERVADO) {
+      throw new AppError('Solo se pueden eliminar archivos de borradores u observados', 409, 'INVALID_STATE');
+    }
+    await prisma.bitstream.delete({ where: { id: bitstreamId } });
+    removeFileSafe(path.resolve(env.storageRoot, bitstream.filePath));
+  }
 }

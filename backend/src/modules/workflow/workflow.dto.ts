@@ -9,5 +9,10 @@ export const observeSchema = z.object({
   comment: z.string().trim().min(1, 'El comentario es obligatorio').max(2000),
 });
 
+export const submitSchema = z.object({
+  publishDirectly: z.boolean().optional().default(false),
+});
+
 export type ApproveDto = z.infer<typeof approveSchema>;
 export type ObserveDto = z.infer<typeof observeSchema>;
+export type SubmitDto = z.infer<typeof submitSchema>;

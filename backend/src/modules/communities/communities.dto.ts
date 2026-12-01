@@ -4,13 +4,15 @@ const uuid = z.string().uuid();
 
 export const listCommunitiesSchema = z.object({
   parentId: uuid.optional(),
-  active: z.enum(['true', 'false']).optional(),
+  active: z.enum(['true', 'false', 'all']).optional(),
+  includeParents: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
 });
 
 export const createCommunitySchema = z.object({
   name: z.string().min(2).max(200),
   parentId: uuid.nullable().optional(),
   shortDescription: z.string().max(500).optional(),
+  isActive: z.boolean().optional(),
   sortOrder: z.coerce.number().int().min(0).default(0),
 });
 

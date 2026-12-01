@@ -6,7 +6,9 @@ import { CreateCommunityDto, ListCommunitiesDto, UpdateCommunityDto } from './co
 
 export class CommunitiesService {
   async list(query: ListCommunitiesDto) {
-    const where: Prisma.CommunityWhereInput = { isActive: query.active !== 'false', children: { none: {} } };
+    const where: Prisma.CommunityWhereInput = {};
+    if (query.active !== 'all') where.isActive = query.active !== 'false';
+    if (!query.includeParents) where.children = { none: {} };
     if (query.parentId !== undefined) where.parentId = query.parentId;
     return prisma.community.findMany({
       where,
@@ -38,6 +40,7 @@ export class CommunitiesService {
         slug,
         parentId: dto.parentId ?? null,
         shortDescription: dto.shortDescription,
+        isActive: dto.isActive ?? true,
         sortOrder: dto.sortOrder,
       },
     });
@@ -52,8 +55,21 @@ export class CommunitiesService {
         slug: dto.name ? slugify(dto.name) : undefined,
         parentId: dto.parentId,
         shortDescription: dto.shortDescription,
+        isActive: dto.isActive,
         sortOrder: dto.sortOrder,
       },
     });
+  }
+
+  async remove(id: string) {
+    const community = await prisma.community.findUnique({
+      where: { id },
+      include: { _count: { select: { collections: true, children: true } } },
+    });
+    if (!community) throw new NotFoundError('Comunidad no encontrada');
+    if (community._count.collections > 0 || community._count.children > 0) {
+      throw new AppError('La comunidad tiene categorías o colecciones asociadas', 409, 'COMMUNITY_HAS_REFERENCES');
+    }
+    await prisma.community.delete({ where: { id } });
   }
 }

@@ -1,5 +1,8 @@
 import { Prisma, ItemStatus } from '@prisma/client';
+import path from 'path';
 import { prisma } from '../../config/prisma';
+import { env } from '../../config/env';
+import { removeFileSafe } from '../../config/multer';
 import { isScopedReviewer } from '../../shared/access';
 import { AppError, ForbiddenError, NotFoundError, assert } from '../../shared/errors';
 import { CreateItemDto, ListItemsDto, UpdateMetadataDto } from './items.dto';
@@ -178,5 +181,33 @@ export class ItemsService {
       data: { assignedReviewerId: reviewerId, version: { increment: 1 } },
       select: { id: true, assignedReviewerId: true, version: true },
     });
+  }
+
+  async remove(itemId: string) {
+    const item = await prisma.item.findUnique({
+      where: { id: itemId },
+      select: {
+        id: true,
+        status: true,
+        bitstreams: { select: { filePath: true } },
+        _count: { select: { workflowLogs: true } },
+      },
+    });
+    assert(item, new NotFoundError('Ítem no encontrado'));
+    assert(item.status === ItemStatus.BORRADOR,
+      new AppError('Solo se pueden eliminar documentos en borrador', 409, 'INVALID_STATE'));
+    assert(item._count.workflowLogs === 0,
+      new AppError('El documento tiene historial de flujo y no se puede eliminar', 409, 'ITEM_HAS_HISTORY'));
+
+    const root = path.resolve(env.storageRoot);
+    const filePaths = item.bitstreams.flatMap(({ filePath }) => {
+      if (!filePath) return [];
+      const absolutePath = path.resolve(root, filePath);
+      assert(absolutePath.startsWith(`${root}${path.sep}`),
+        new AppError('Ruta de archivo inválida', 400, 'INVALID_PATH'));
+      return [absolutePath];
+    });
+    await prisma.item.delete({ where: { id: itemId } });
+    filePaths.forEach(removeFileSafe);
   }
 }

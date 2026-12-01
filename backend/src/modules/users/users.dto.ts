@@ -18,9 +18,11 @@ export const createUserSchema = z.object({
 });
 
 export const updateUserSchema = z.object({
+  email: z.string().email().optional(),
   fullName: z.string().min(2).max(200).optional(),
   role: z.nativeEnum(UserRole).optional(),
   isActive: z.boolean().optional(),
+  password: z.string().min(8).max(128).optional(),
 });
 
 export const assignFacultiesSchema = z.object({

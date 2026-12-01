@@ -58,7 +58,7 @@ export default function ReviewInboxPage() {
     queryKey: ['review-inbox', params],
     queryFn: () => reviewApi.inbox(params),
   });
-  const { data: communities = [] } = useQuery({ queryKey: ['communities'], queryFn: catalogApi.communities });
+  const { data: communities = [] } = useQuery({ queryKey: ['communities'], queryFn: () => catalogApi.communities() });
   const { data: collections = [] } = useQuery({ queryKey: ['collections'], queryFn: () => catalogApi.collections() });
 
   const visibleCollections = useMemo(

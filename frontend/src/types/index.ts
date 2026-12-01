@@ -62,6 +62,8 @@ export interface Collection {
   community?: Community;
   licenseText?: string | null;
   workflowEnabled?: boolean;
+  isActive?: boolean;
+  sortOrder?: number;
   _count?: { items?: number };
 }
 

@@ -43,4 +43,8 @@ export class FilesController {
       res.send(file.content);
     } catch (e) { next(e); }
   }
+
+  async remove(req: Request, res: Response, next: NextFunction) {
+    try { await service.remove(req.params.bitstreamId); res.status(204).send(); } catch (e) { next(e); }
+  }
 }

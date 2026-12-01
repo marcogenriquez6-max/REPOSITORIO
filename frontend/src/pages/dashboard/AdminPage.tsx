@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, ClipboardCheck, Download, FileText, Users, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, ClipboardCheck, Download, FileText, Pencil, Search, Trash2, Users, type LucideIcon } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
+import EditDepositPanel from '../../components/dashboard/EditDepositPanel';
 import { adminApi, itemsApi, catalogApi, usersApi } from '../../api/services';
 import { getErrorMessage } from '../../api/errors';
 import { useToast } from '../../components/ui/Toast';
@@ -25,16 +26,120 @@ export default function AdminPage() {
   const [reviewerId, setReviewerId] = useState('');
   const [newCollectionName, setNewCollectionName] = useState('');
   const [newCollectionCommunity, setNewCollectionCommunity] = useState('');
+  const [newCommunityName, setNewCommunityName] = useState('');
+  const [newCommunityParent, setNewCommunityParent] = useState('');
+  const [editingCommunityId, setEditingCommunityId] = useState('');
+  const [editingCommunityName, setEditingCommunityName] = useState('');
+  const [editingCollectionId, setEditingCollectionId] = useState('');
+  const [editingCollectionName, setEditingCollectionName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserFullName, setNewUserFullName] = useState('');
   const [newUserRole, setNewUserRole] = useState('DEPOSITANTE');
   const [newUserPassword, setNewUserPassword] = useState('');
+  const [userSearch, setUserSearch] = useState('');
+  const [itemSearch, setItemSearch] = useState('');
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const { data: stats, isLoading: statsLoading } = useQuery({ queryKey: ['admin-stats'], queryFn: adminApi.stats });
-  const { data: communities = [] } = useQuery({ queryKey: ['communities'], queryFn: catalogApi.communities });
-  const { data: usersData, isLoading: usersLoading } = useQuery({ queryKey: ['admin-users'], queryFn: adminApi.users });
+  const { data: communities = [] } = useQuery({
+    queryKey: ['communities', 'admin'],
+    queryFn: () => catalogApi.communities({ active: 'all', includeParents: true }),
+  });
+  const { data: usersData, isLoading: usersLoading } = useQuery({
+    queryKey: ['admin-users', userSearch],
+    queryFn: () => adminApi.users({ q: userSearch || undefined, limit: 100 }),
+  });
   const { data: itemsData, isLoading: itemsLoading } = useQuery({
-    queryKey: ['admin-items'],
-    queryFn: () => itemsApi.list({ limit: 100 }),
+    queryKey: ['admin-items', itemSearch],
+    queryFn: () => itemsApi.list({ limit: 100, q: itemSearch || undefined }),
+  });
+  const { data: collections = [] } = useQuery({
+    queryKey: ['collections'],
+    queryFn: () => catalogApi.collections(undefined, 'all'),
+  });
+
+  const updateUser = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => usersApi.update(id, { isActive }),
+    onSuccess: () => {
+      notify('Estado del usuario actualizado.', 'success');
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+    onError: (error) => notify(getErrorMessage(error, 'No se pudo actualizar el usuario'), 'error'),
+  });
+
+  const removeUser = useMutation({
+    mutationFn: (id: string) => usersApi.remove(id),
+    onSuccess: () => {
+      notify('Usuario eliminado.', 'success');
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+    onError: (error) => notify(getErrorMessage(error, 'No se pudo eliminar el usuario'), 'error'),
+  });
+
+  const removeItem = useMutation({
+    mutationFn: (id: string) => itemsApi.remove(id),
+    onSuccess: () => {
+      notify('Documento eliminado.', 'success');
+      queryClient.invalidateQueries({ queryKey: ['admin-items'] });
+    },
+    onError: (error) => notify(getErrorMessage(error, 'No se pudo eliminar el documento'), 'error'),
+  });
+
+  const removeCommunity = useMutation({
+    mutationFn: (id: string) => catalogApi.deleteCommunity(id),
+    onSuccess: () => {
+      notify('Comunidad eliminada.', 'success');
+      queryClient.invalidateQueries({ queryKey: ['communities'] });
+    },
+    onError: (error) => notify(getErrorMessage(error, 'No se pudo eliminar la comunidad'), 'error'),
+  });
+
+  const removeCollection = useMutation({
+    mutationFn: (id: string) => catalogApi.deleteCollection(id),
+    onSuccess: () => {
+      notify('Colección eliminada.', 'success');
+      queryClient.invalidateQueries({ queryKey: ['collections'] });
+    },
+    onError: (error) => notify(getErrorMessage(error, 'No se pudo eliminar la colección'), 'error'),
+  });
+
+  const toggleCommunity = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => catalogApi.updateCommunity(id, { isActive }),
+    onSuccess: () => {
+      notify('Estado de la comunidad actualizado.', 'success');
+      queryClient.invalidateQueries({ queryKey: ['communities'] });
+    },
+    onError: (error) => notify(getErrorMessage(error, 'No se pudo actualizar la comunidad'), 'error'),
+  });
+
+  const toggleCollection = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => catalogApi.updateCollection(id, { isActive }),
+    onSuccess: () => {
+      notify('Estado de la colección actualizado.', 'success');
+      queryClient.invalidateQueries({ queryKey: ['collections'] });
+    },
+    onError: (error) => notify(getErrorMessage(error, 'No se pudo actualizar la colección'), 'error'),
+  });
+
+  const editCommunity = useMutation({
+    mutationFn: () => catalogApi.updateCommunity(editingCommunityId, { name: editingCommunityName.trim() }),
+    onSuccess: () => {
+      notify('Carrera actualizada correctamente.', 'success');
+      setEditingCommunityId('');
+      setEditingCommunityName('');
+      queryClient.invalidateQueries({ queryKey: ['communities'] });
+    },
+    onError: (error) => notify(getErrorMessage(error, 'No se pudo actualizar la carrera'), 'error'),
+  });
+
+  const editCollection = useMutation({
+    mutationFn: () => catalogApi.updateCollection(editingCollectionId, { name: editingCollectionName.trim() }),
+    onSuccess: () => {
+      notify('Colección actualizada correctamente.', 'success');
+      setEditingCollectionId('');
+      setEditingCollectionName('');
+      queryClient.invalidateQueries({ queryKey: ['collections'] });
+    },
+    onError: (error) => notify(getErrorMessage(error, 'No se pudo actualizar la colección'), 'error'),
   });
 
   const assign = useMutation({
@@ -56,6 +161,21 @@ export default function AdminPage() {
       queryClient.invalidateQueries({ queryKey: ['collections'] });
     },
     onError: (error) => notify(getErrorMessage(error, 'No se pudo crear la colección'), 'error'),
+  });
+
+  const createCommunity = useMutation({
+    mutationFn: () => catalogApi.createCommunity({
+      name: newCommunityName.trim(),
+      parentId: newCommunityParent || null,
+    }),
+    onSuccess: () => {
+      notify('Comunidad creada correctamente.', 'success');
+      setNewCommunityName('');
+      setNewCommunityParent('');
+      queryClient.invalidateQueries({ queryKey: ['communities'] });
+      queryClient.invalidateQueries({ queryKey: ['collections'] });
+    },
+    onError: (error) => notify(getErrorMessage(error, 'No se pudo crear la comunidad'), 'error'),
   });
 
   const createUser = useMutation({
@@ -105,6 +225,18 @@ export default function AdminPage() {
           </div>
         </header>
 
+        {editingItemId && (
+          <EditDepositPanel
+            itemId={editingItemId}
+            onClose={() => setEditingItemId(null)}
+            onDone={(message) => {
+              setEditingItemId(null);
+              notify(message, 'success');
+              queryClient.invalidateQueries({ queryKey: ['admin-items'] });
+            }}
+          />
+        )}
+
         {statsLoading ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[0, 1, 2, 3].map((key) => <div key={key} className="stat-card h-28 animate-pulse bg-white/40" />)}
@@ -125,7 +257,19 @@ export default function AdminPage() {
               <h2 className="mt-1.5 section-title">Responsable de revisión</h2>
               <p className="mt-1 text-xs leading-5 text-ink-soft/55">Seleccione un documento en revisión y el revisor que lo atenderá.</p>
             </div>
-            <span className="chip">{reviewableItems.length} pendientes</span>
+            <div className="flex items-center gap-2">
+              <label className="relative">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft/40" aria-hidden="true" />
+                <input
+                  value={itemSearch}
+                  onChange={(event) => setItemSearch(event.target.value)}
+                  className="input py-2 pl-9"
+                  placeholder="Buscar documentos…"
+                  aria-label="Buscar documentos"
+                />
+              </label>
+              <span className="chip">{reviewableItems.length} pendientes</span>
+            </div>
           </div>
 
           {itemsLoading ? (
@@ -174,7 +318,28 @@ export default function AdminPage() {
 
         </section>
 
-        <section className="grid gap-4 lg:grid-cols-2">
+        <section className="grid gap-4 lg:grid-cols-3">
+          <form className="card card-body space-y-4" onSubmit={(event) => { event.preventDefault(); createCommunity.mutate(); }}>
+            <div>
+              <p className="eyebrow">Jerarquía</p>
+              <h2 className="mt-1.5 section-title">Nueva comunidad</h2>
+              <p className="mt-1 text-xs leading-5 text-ink-soft/55">Cree una facultad, programa o categoría desde una base vacía.</p>
+            </div>
+            <label className="block">
+              <span className="label">Nombre</span>
+              <input value={newCommunityName} onChange={(event) => setNewCommunityName(event.target.value)} required minLength={2} className="input mt-2" placeholder="Ej. Facultad de Ciencias" />
+            </label>
+            <label className="block">
+              <span className="label">Comunidad padre</span>
+              <select value={newCommunityParent} onChange={(event) => setNewCommunityParent(event.target.value)} className="input mt-2">
+                <option value="">Ninguna — nivel principal</option>
+                {communities.map((community) => <option key={community.id} value={community.id}>{community.name}</option>)}
+              </select>
+            </label>
+            <button type="submit" disabled={createCommunity.isPending} className="btn-primary">
+              {createCommunity.isPending ? 'Creando…' : 'Crear comunidad'}
+            </button>
+          </form>
           <form className="card card-body space-y-4" onSubmit={(event) => { event.preventDefault(); createUser.mutate(); }}>
             <div>
               <p className="eyebrow">Altas</p>
@@ -231,6 +396,170 @@ export default function AdminPage() {
           </form>
         </section>
 
+        <section className="grid gap-4 lg:grid-cols-2">
+          <div className="card overflow-hidden">
+            <div className="border-b border-unior-900/10 bg-paper-50/60 px-5 py-4">
+              <h2 className="section-title">Comunidades</h2>
+              <p className="mt-0.5 text-[11px] text-ink-soft/45">{communities.length} registros</p>
+            </div>
+            <div className="divide-y divide-unior-900/[0.06]">
+              {communities.length === 0 ? (
+                <p className="p-5 text-sm text-ink-soft/50">No hay comunidades. Cree la primera desde el formulario anterior.</p>
+              ) : communities.map((community) => (
+                <div key={community.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                  {editingCommunityId === community.id ? (
+                    <form className="flex min-w-0 flex-1 items-center gap-2" onSubmit={(event) => { event.preventDefault(); editCommunity.mutate(); }}>
+                      <input
+                        value={editingCommunityName}
+                        onChange={(event) => setEditingCommunityName(event.target.value)}
+                        required
+                        minLength={2}
+                        className="input min-w-0 flex-1"
+                        aria-label="Nombre de carrera"
+                      />
+                      <button type="submit" disabled={editCommunity.isPending} className="btn-primary !px-3 !py-2 text-xs">Guardar</button>
+                      <button type="button" onClick={() => { setEditingCommunityId(''); setEditingCommunityName(''); }} className="btn-secondary !px-3 !py-2 text-xs">Cancelar</button>
+                    </form>
+                  ) : (
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-unior-950">{community.name}</p>
+                      <p className="mt-0.5 text-[10px] text-ink-soft/45">{community.isActive ? 'Activa' : 'Inactiva'}</p>
+                    </div>
+                  )}
+                  <div className="flex shrink-0 gap-2">
+                    {editingCommunityId !== community.id && (
+                      <button type="button" onClick={() => { setEditingCommunityId(community.id); setEditingCommunityName(community.name); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-unior-900/10 text-unior-800 hover:bg-unior-50" aria-label={`Editar ${community.name}`}>
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    )}
+                    <button type="button" onClick={() => toggleCommunity.mutate({ id: community.id, isActive: !community.isActive })} className="btn-secondary !px-3 !py-1.5 text-xs">
+                      {community.isActive ? 'Desactivar' : 'Activar'}
+                    </button>
+                    <button type="button" onClick={() => {
+                      if (window.confirm(`¿Eliminar la comunidad ${community.name}?`)) removeCommunity.mutate(community.id);
+                    }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50" aria-label={`Eliminar ${community.name}`}>
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="card overflow-hidden">
+            <div className="border-b border-unior-900/10 bg-paper-50/60 px-5 py-4">
+              <h2 className="section-title">Colecciones</h2>
+              <p className="mt-0.5 text-[11px] text-ink-soft/45">{collections.length} registros</p>
+            </div>
+            <div className="divide-y divide-unior-900/[0.06]">
+              {collections.length === 0 ? (
+                <p className="p-5 text-sm text-ink-soft/50">No hay colecciones. Cree la primera usando una comunidad activa.</p>
+              ) : collections.map((collection) => (
+                <div key={collection.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                  {editingCollectionId === collection.id ? (
+                    <form className="flex min-w-0 flex-1 items-center gap-2" onSubmit={(event) => { event.preventDefault(); editCollection.mutate(); }}>
+                      <input
+                        value={editingCollectionName}
+                        onChange={(event) => setEditingCollectionName(event.target.value)}
+                        required
+                        minLength={2}
+                        className="input min-w-0 flex-1"
+                        aria-label="Nombre de colección"
+                      />
+                      <button type="submit" disabled={editCollection.isPending} className="btn-primary !px-3 !py-2 text-xs">Guardar</button>
+                      <button type="button" onClick={() => { setEditingCollectionId(''); setEditingCollectionName(''); }} className="btn-secondary !px-3 !py-2 text-xs">Cancelar</button>
+                    </form>
+                  ) : (
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-unior-950">{collection.name}</p>
+                      <p className="mt-0.5 truncate text-[10px] text-ink-soft/45">{collection.community?.name ?? 'Sin comunidad'} · {collection.isActive ? 'Activa' : 'Inactiva'}</p>
+                    </div>
+                  )}
+                  <div className="flex shrink-0 gap-2">
+                    {editingCollectionId !== collection.id && (
+                      <button type="button" onClick={() => { setEditingCollectionId(collection.id); setEditingCollectionName(collection.name); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-unior-900/10 text-unior-800 hover:bg-unior-50" aria-label={`Editar ${collection.name}`}>
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    )}
+                    <button type="button" onClick={() => toggleCollection.mutate({ id: collection.id, isActive: !collection.isActive })} className="btn-secondary !px-3 !py-1.5 text-xs">
+                      {collection.isActive ? 'Desactivar' : 'Activar'}
+                    </button>
+                    <button type="button" onClick={() => {
+                      if (window.confirm(`¿Eliminar la colección ${collection.name}?`)) removeCollection.mutate(collection.id);
+                    }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50" aria-label={`Eliminar ${collection.name}`}>
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="card overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-unior-900/10 bg-paper-50/60 px-5 py-4">
+            <div>
+              <h2 className="section-title">Documentos del repositorio</h2>
+              <p className="mt-0.5 text-[11px] text-ink-soft/45">{itemsData?.pagination.total ?? 0} registros encontrados</p>
+            </div>
+            <label className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft/40" aria-hidden="true" />
+              <input
+                value={itemSearch}
+                onChange={(event) => setItemSearch(event.target.value)}
+                className="input min-w-56 py-2 pl-9"
+                placeholder="Buscar por título…"
+                aria-label="Buscar documentos del repositorio"
+              />
+            </label>
+          </div>
+          {itemsLoading ? <div className="p-4"><TableSkeleton rows={3} /></div> : (
+            <div className="overflow-x-auto">
+              <table className="table-unior">
+                <thead>
+                  <tr>
+                    <th className="th-unior">Documento</th>
+                    <th className="th-unior">Depositante</th>
+                    <th className="th-unior">Carrera / colección</th>
+                    <th className="th-unior">Estado</th>
+                    <th className="th-unior">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(itemsData?.items ?? []).map((item) => (
+                    <tr key={item.id} className="border-t border-unior-900/[0.06]">
+                      <td className="td-unior max-w-xs font-bold text-unior-950">{itemTitle(item)}</td>
+                      <td className="td-unior text-xs">{item.creator?.fullName ?? '—'}</td>
+                      <td className="td-unior text-xs">{item.collection?.community?.name ?? '—'} / {item.collection?.name ?? '—'}</td>
+                      <td className="td-unior"><span className="text-xs font-semibold">{STATUS_LABELS[item.status]}</span></td>
+                      <td className="td-unior">
+                        <div className="flex items-center gap-2">
+                          {(item.status === 'BORRADOR' || item.status === 'OBSERVADO') && (
+                            <button type="button" onClick={() => setEditingItemId(item.id)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-unior-900/10 text-unior-800 hover:bg-unior-50" aria-label={`Editar ${itemTitle(item)}`}>
+                              <Pencil className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          )}
+                          {item.status === 'BORRADOR' && (
+                            <button type="button" onClick={() => {
+                              if (window.confirm(`¿Eliminar el borrador "${itemTitle(item)}"?`)) removeItem.mutate(item.id);
+                            }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50" aria-label={`Eliminar ${itemTitle(item)}`}>
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          )}
+                          <Link to={`/items/${item.id}`} className="btn-secondary !px-3 !py-1.5 text-xs">Ver</Link>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {!itemsLoading && (itemsData?.items.length ?? 0) === 0 && (
+                    <tr><td colSpan={5} className="p-6 text-center text-sm text-ink-soft/50">No hay documentos con ese criterio.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
         <section className="card card-body">
           <div>
             <p className="eyebrow">Uso del repositorio</p>
@@ -273,7 +602,19 @@ export default function AdminPage() {
               <h2 className="section-title">Usuarios del sistema</h2>
               <p className="mt-0.5 text-[11px] text-ink-soft/45">{users.length} cuentas registradas</p>
             </div>
-            <span className="chip"><Users className="h-3.5 w-3.5" aria-hidden="true" /> {reviewers.length} revisores</span>
+            <div className="flex items-center gap-2">
+              <label className="relative">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft/40" aria-hidden="true" />
+                <input
+                  value={userSearch}
+                  onChange={(event) => setUserSearch(event.target.value)}
+                  className="input min-w-56 py-2 pl-9"
+                  placeholder="Buscar usuarios…"
+                  aria-label="Buscar usuarios"
+                />
+              </label>
+              <span className="chip"><Users className="h-3.5 w-3.5" aria-hidden="true" /> {reviewers.length} revisores</span>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
@@ -284,14 +625,28 @@ export default function AdminPage() {
                   <th className="th-unior">Rol</th>
                   <th className="th-unior">Estado</th>
                   <th className="th-unior">Último acceso</th>
+                  <th className="th-unior">Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                {usersLoading && <tr><td colSpan={5} className="p-4"><TableSkeleton rows={3} /></td></tr>}
+                {usersLoading && <tr><td colSpan={6} className="p-4"><TableSkeleton rows={3} /></td></tr>}
                 {!usersLoading && users.length === 0 && (
-                  <tr><td colSpan={5} className="p-6 text-center text-ink-soft/50">No hay usuarios registrados.</td></tr>
+                  <tr><td colSpan={6} className="p-6 text-center text-ink-soft/50">No hay usuarios registrados.</td></tr>
                 )}
-                {users.map((user) => <UserRow key={user.id} user={user} />)}
+                {users.map((user) => (
+                  <UserRow
+                    key={user.id}
+                    user={user}
+                    onToggle={(isActive) => updateUser.mutate({ id: user.id, isActive })}
+                    onEdit={(data) => usersApi.update(user.id, data).then(() => {
+                      notify('Usuario actualizado correctamente.', 'success');
+                      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+                    }).catch((error) => notify(getErrorMessage(error, 'No se pudo actualizar el usuario'), 'error'))}
+                    onDelete={() => {
+                      if (window.confirm(`¿Eliminar el usuario ${user.fullName}?`)) removeUser.mutate(user.id);
+                    }}
+                  />
+                ))}
               </tbody>
             </table>
           </div>
@@ -320,7 +675,46 @@ function ItemOption({ item }: { item: Item }) {
   return <option value={item.id}>{itemTitle(item)} · {STATUS_LABELS[item.status]}</option>;
 }
 
-function UserRow({ user }: { user: User }) {
+function UserRow({
+  user,
+  onToggle,
+  onEdit,
+  onDelete,
+}: {
+  user: User;
+  onToggle: (isActive: boolean) => void;
+  onEdit: (data: Partial<{ email: string; fullName: string; role: User['role'] }>) => void | Promise<void>;
+  onDelete: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [fullName, setFullName] = useState(user.fullName);
+  const [email, setEmail] = useState(user.email);
+  const [role, setRole] = useState<User['role']>(user.role);
+
+  if (editing) {
+    return (
+      <tr className="border-t border-unior-900/[0.06] bg-brand-300/5">
+        <td className="td-unior"><input value={fullName} onChange={(event) => setFullName(event.target.value)} className="input py-2" aria-label="Nombre completo" /></td>
+        <td className="td-unior"><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="input py-2" aria-label="Correo electrónico" /></td>
+        <td className="td-unior">
+          <select value={role} onChange={(event) => setRole(event.target.value as User['role'])} className="input py-2">
+            <option value="DEPOSITANTE">Depositante</option>
+            <option value="REVISOR">Revisor</option>
+            <option value="ADMIN">Administrador</option>
+          </select>
+        </td>
+        <td className="td-unior">{user.isActive ? 'Activo' : 'Inactivo'}</td>
+        <td className="td-unior text-xs text-ink-soft/55">{user.lastLoginAt ? formatDate(user.lastLoginAt, true) : 'Nunca'}</td>
+        <td className="td-unior">
+          <div className="flex gap-2">
+            <button type="button" onClick={async () => { await onEdit({ fullName: fullName.trim(), email: email.trim(), role }); setEditing(false); }} className="btn-primary !px-3 !py-1.5 text-xs">Guardar</button>
+            <button type="button" onClick={() => setEditing(false)} className="btn-secondary !px-3 !py-1.5 text-xs">Cancelar</button>
+          </div>
+        </td>
+      </tr>
+    );
+  }
+
   return (
     <tr className="border-t border-unior-900/[0.06] transition-colors duration-150 hover:bg-brand-200/[0.08]">
       <td className="td-unior font-bold text-unior-950">{user.fullName}</td>
@@ -333,6 +727,19 @@ function UserRow({ user }: { user: User }) {
         </span>
       </td>
       <td className="td-unior text-xs text-ink-soft/55">{user.lastLoginAt ? formatDate(user.lastLoginAt, true) : 'Nunca'}</td>
+      <td className="td-unior">
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => setEditing(true)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-unior-900/10 text-unior-800 hover:bg-unior-50" aria-label={`Editar a ${user.fullName}`}>
+            <Pencil className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => onToggle(!user.isActive)} className="btn-secondary !px-3 !py-1.5 text-xs">
+            {user.isActive ? 'Desactivar' : 'Activar'}
+          </button>
+          <button type="button" onClick={onDelete} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50" aria-label={`Eliminar a ${user.fullName}`}>
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      </td>
     </tr>
   );
 }

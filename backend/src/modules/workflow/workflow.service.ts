@@ -5,7 +5,7 @@ import { AppError, NotFoundError, assert } from '../../shared/errors';
 import { CHECK_DEFS, computeChecks, type ItemForChecks } from '../review/checks';
 
 const ALLOWED: Record<ItemStatus, ItemStatus[]> = {
-  [ItemStatus.BORRADOR]: [ItemStatus.EN_REVISION],
+  [ItemStatus.BORRADOR]: [ItemStatus.EN_REVISION, ItemStatus.PUBLICADO],
   [ItemStatus.EN_REVISION]: [ItemStatus.OBSERVADO, ItemStatus.PUBLICADO, ItemStatus.EMBARGADO],
   [ItemStatus.OBSERVADO]: [ItemStatus.EN_REVISION],
   [ItemStatus.PUBLICADO]: [ItemStatus.EMBARGADO],
@@ -38,17 +38,17 @@ export class WorkflowService {
     return tx.item.findUniqueOrThrow({ where: { id: itemId } });
   }
 
-  async submit(itemId: string, actorId: string) {
+  async submit(itemId: string, actorId: string, publishDirectly = false) {
     return prisma.$transaction(async (tx) => {
       const item = await tx.item.findUnique({
         where: { id: itemId },
-        include: { metadata: true, bitstreams: true },
+        include: { metadata: true, bitstreams: true, collection: { include: { community: true } } },
       });
       if (!item) throw new NotFoundError('Ítem no encontrado');
       assert(item.creatorId === actorId, new AppError('Solo el creador puede enviar el ítem', 403, 'FORBIDDEN'));
 
       const from = item.status;
-      const to = ItemStatus.EN_REVISION;
+      const to = publishDirectly ? ItemStatus.PUBLICADO : ItemStatus.EN_REVISION;
       this.assertTransition(from, to);
 
       // Minimal Dublin Core: title, author, issued, abstract, type, rights
@@ -62,16 +62,39 @@ export class WorkflowService {
       const hasOriginal = item.bitstreams.some((b) => b.bundle === BitstreamBundle.ORIGINAL && b.isPrimary);
       assert(hasOriginal, new AppError('Se requiere al menos un archivo ORIGINAL primario', 422, 'FILE_REQUIRED'));
 
+      if (publishDirectly) {
+        assert(item.collection.isActive && item.collection.community.isActive,
+          new AppError('La colección o comunidad está inactiva', 409, 'INACTIVE_CATALOG'));
+        const computed = computeChecks(item as unknown as ItemForChecks);
+        const missing = CHECK_DEFS.filter((check) => check.mandatory && !computed[check.key]);
+        assert(missing.length === 0,
+          new AppError(`Requisitos pendientes: ${missing.map((check) => check.label).join(', ')}`, 422, 'CHECKS_INCOMPLETE'));
+      }
+
+      const handleUri = publishDirectly
+        ? (item.handleUri ?? `${env.publicBaseUrl}/handle/unior/${item.id}`)
+        : item.handleUri;
       const updated = await this.updateWithVersion(tx, itemId, item.version, {
         status: to,
         submittedAt: item.submittedAt ?? new Date(),
+        publishedAt: publishDirectly ? (item.publishedAt ?? new Date()) : item.publishedAt,
+        handleUri,
       });
+
+      if (publishDirectly) {
+        await tx.metadataValue.deleteMany({
+          where: { itemId, schema: 'dc', element: 'identifier', qualifier: 'uri' },
+        });
+        await tx.metadataValue.create({
+          data: { itemId, schema: 'dc', element: 'identifier', qualifier: 'uri', value: handleUri!, place: 0 },
+        });
+      }
 
       await tx.workflowLog.create({
         data: {
           itemId,
           actorId,
-          action: WorkflowAction.ENVIADO,
+          action: publishDirectly ? WorkflowAction.PUBLICADO : WorkflowAction.ENVIADO,
           fromStatus: from,
           toStatus: to,
           comment: null,
