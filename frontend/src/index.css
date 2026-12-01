@@ -14,7 +14,7 @@
     @apply bg-paper-50 font-sans text-ink-soft antialiased;
     min-height: 100vh;
     font-feature-settings: 'ss01' 1, 'cv11' 1, 'kern' 1;
-    background-color: #fbf8f3;
+    background-color: #FAF7F2;
     background-image:
       radial-gradient(rgba(61,15,16, 0.035) 0.65px, transparent 0.65px),
       radial-gradient(ellipse 95% 55% at 50% -15%, rgba(107, 33, 31, 0.10), transparent),
@@ -55,7 +55,7 @@
 
 @layer components {
   .page-shell {
-    @apply mx-auto w-full max-w-[1600px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8;
+    @apply mx-auto box-border w-full min-w-0 max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8;
   }
   .page-shell-wide {
     @apply mx-auto w-full max-w-[1680px] px-4 pt-6 sm:px-6 sm:pt-8 lg:px-10;

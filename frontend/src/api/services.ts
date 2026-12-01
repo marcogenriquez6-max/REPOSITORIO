@@ -1,4 +1,5 @@
-import api from './axios';
+import axios from 'axios';
+import api, { API_BASE_URL } from './axios';
 import type {
   Collection, Community, FacetsResponse, InboxResponse, Item, Observation, Pagination, ReviewCheck,
   StatsOverview, AdminStats, User, WorkflowLog, HistoryEntry,
@@ -69,11 +70,16 @@ export const usersApi = {
 };
 
 export const depositApi = {
-  upload: async (itemId: string, file: File, bundle = 'ORIGINAL'): Promise<any> => {
+  upload: async (itemId: string, file: File, bundle = 'ORIGINAL', onProgress?: (progress: number) => void): Promise<any> => {
     const form = new FormData();
     form.append('file', file);
     form.append('bundle', bundle);
-    return unwrap(await api.post(`/files/items/${itemId}`, form, { headers: { 'Content-Type': 'multipart/form-data' } }));
+    return unwrap(await api.post(`/files/items/${itemId}`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress: (event) => {
+        if (event.total) onProgress?.(Math.round((event.loaded / event.total) * 100));
+      },
+    }));
   },
   submit: async (itemId: string, publishDirectly = false): Promise<any> =>
     unwrap(await api.post(`/workflow/items/${itemId}/submit`, { publishDirectly })),
@@ -87,8 +93,11 @@ export const adminApi = {
     unwrap(await api.patch(`/items/${itemId}/assign-reviewer`, { reviewerId })),
 };
 
-export async function fetchPdfBlob(bitstreamId: string): Promise<string> {
-  const response = await api.get(`/files/${bitstreamId}/preview`, { responseType: 'blob' });
+export async function fetchPdfBlob(bitstreamId: string, publicAccess = false): Promise<string> {
+  const url = `${API_BASE_URL}/files/${encodeURIComponent(bitstreamId)}/preview`;
+  const response = publicAccess
+    ? await axios.get(url, { responseType: 'blob' })
+    : await api.get(`/files/${encodeURIComponent(bitstreamId)}/preview`, { responseType: 'blob' });
   return URL.createObjectURL(response.data as Blob);
 }
 

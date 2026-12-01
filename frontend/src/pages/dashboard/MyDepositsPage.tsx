@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, FileText, Inbox, MessageSquare, Pencil, Plus, Search } from 'lucide-react';
+import { BookOpen, CheckCircle2, Clock3, Eye, FilePlus, FileText, Layers, MessageSquare, Pencil, Plus, Search, type LucideIcon } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import UploadWizard from '../../components/dashboard/UploadWizard';
 import EditDepositPanel from '../../components/dashboard/EditDepositPanel';
@@ -81,35 +81,56 @@ export default function MyDepositsPage() {
     notify(message, 'success');
     queryClient.invalidateQueries({ queryKey: ['my-deposits'] });
   };
+  const formOpen = wizardOpen || Boolean(editingId);
 
   return (
-    <div className="page-shell flex flex-col gap-6 md:flex-row">
+    <div className="page-shell mx-auto box-border w-full max-w-7xl flex min-w-0 flex-col gap-6 md:flex-row">
       <Sidebar />
-      <main className="min-w-0 flex-1 space-y-5">
-        <header className="card-premium relative overflow-hidden p-6 sm:p-7">
-          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-gold-200/40 blur-3xl" aria-hidden="true" />
-          <div className="pointer-events-none absolute -bottom-10 -left-10 h-36 w-36 rounded-full bg-brand-200/30 blur-3xl" aria-hidden="true" />
-          <div className="relative flex flex-wrap items-end justify-between gap-5">
-            <div>
-              <p className="eyebrow">Área del depositante</p>
-              <h1 className="mt-2 page-title">Mis depósitos</h1>
-              <p className="page-subtitle">Gestione sus documentos, corrija observaciones y siga el estado de la revisión.</p>
-              <div className="mt-5 flex flex-wrap gap-2">
-                <MiniStat value={counts.TODOS ?? 0} label="Depósitos" />
-                <MiniStat value={(counts.EN_REVISION ?? 0) + (counts.OBSERVADO ?? 0)} label="En proceso" tone="text-gold-700" />
-                <MiniStat value={counts.PUBLICADO ?? 0} label="Publicados" tone="text-emerald-700" />
+      <main className="min-w-0 w-full flex-1 space-y-5">
+        {!formOpen && (
+        <>
+          <header className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-[#4A1214] via-[#64141A] to-[#8A1424] px-5 py-5 text-white shadow-[0_12px_30px_-18px_rgba(74,18,20,.75)] sm:px-7 sm:py-6">
+            <div className="pointer-events-none absolute -right-8 -top-16 h-56 w-56 rounded-full border border-white/10" aria-hidden="true" />
+            <div className="pointer-events-none absolute -right-2 -top-8 h-44 w-44 rounded-full border border-white/[0.06]" aria-hidden="true" />
+            <BookOpen className="pointer-events-none absolute -bottom-8 right-7 h-36 w-36 -rotate-6 text-white/[0.08] sm:right-14" aria-hidden="true" />
+            <div className="relative flex items-center gap-4">
+              <span className="hidden h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 sm:flex">
+                <FilePlus className="h-8 w-8 text-white" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/75">Área del depositante</p>
+                <h1 className="mt-1 font-display text-2xl font-bold leading-tight text-white sm:text-3xl">Mis depósitos</h1>
+                <p className="mt-1 max-w-2xl text-sm leading-5 text-white/80">Gestione sus documentos, corrija observaciones y siga el estado de la revisión.</p>
               </div>
             </div>
-            <button type="button" onClick={openDeposit} className="btn-primary shadow-sm">
-              <Plus className="h-4 w-4" aria-hidden="true" /> Nuevo depósito
-            </button>
-          </div>
-        </header>
+          </header>
+
+          <section className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(3,minmax(0,1fr))_auto]" aria-label="Resumen de depósitos">
+            <MiniStat value={counts.TODOS ?? 0} label="Depósitos" icon={Layers} tone="wine" />
+            <MiniStat value={(counts.EN_REVISION ?? 0) + (counts.OBSERVADO ?? 0)} label="En proceso" icon={Clock3} tone="gold" />
+            <MiniStat value={counts.PUBLICADO ?? 0} label="Publicados" icon={CheckCircle2} tone="green" />
+            <div className="flex items-center">
+              <button type="button" onClick={openDeposit} className="btn-primary w-full shrink-0 shadow-sm sm:w-auto">
+                <Plus className="h-4 w-4" aria-hidden="true" /> Nuevo depósito <span className="hidden xl:inline">→</span>
+              </button>
+            </div>
+          </section>
+        </>
+        )}
+
+        {formOpen && (
+          <button
+            type="button"
+            onClick={() => { setWizardOpen(false); setEditingId(null); }}
+            className="inline-flex items-center gap-2 rounded-xl border border-[#E8E2D9] bg-white px-4 py-2.5 text-sm font-bold text-[#4A1214] shadow-sm transition hover:border-[#C87D32] hover:bg-[#FAF7F2]"
+          >
+            <span aria-hidden="true">←</span> Volver a mis depósitos
+          </button>
+        )}
 
         {wizardOpen && (
           <UploadWizard
             onDone={handleDone}
-            onCancel={() => setWizardOpen(false)}
           />
         )}
 
@@ -121,7 +142,9 @@ export default function MyDepositsPage() {
           />
         )}
 
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        {!formOpen && (
+        <>
+        <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[#E8E2D9] bg-white p-2.5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div className="flex gap-1 overflow-x-auto" role="tablist" aria-label="Filtrar depósitos por estado">
             {TABS.map((current) => {
               const active = tab === current.value;
@@ -177,12 +200,18 @@ export default function MyDepositsPage() {
 
         {!isLoading && !isError && visible.length === 0 && (
           items.length === 0 ? (
-            <EmptyState
-              icon={<Inbox className="h-6 w-6" aria-hidden="true" />}
-              title="Aún no tiene depósitos"
-              description="Cargue su tesis, proyecto o trabajo académico para iniciar el proceso de revisión."
-              action={<button type="button" onClick={openDeposit} className="btn-primary"><Plus className="h-4 w-4" aria-hidden="true" /> Crear mi primer depósito</button>}
-            />
+            <div className="relative flex min-h-[300px] flex-col items-center justify-center overflow-hidden rounded-2xl border border-dashed border-[#C87D32]/50 bg-gradient-to-br from-white via-white to-[#FAF7F2] px-5 py-10 text-center shadow-sm sm:min-h-[340px]">
+              <div className="pointer-events-none absolute -bottom-24 -left-10 h-48 w-64 -rotate-12 rounded-[50%] bg-[#C87D32]/[0.06]" aria-hidden="true" />
+              <div className="pointer-events-none absolute -bottom-28 -right-10 h-52 w-72 rotate-12 rounded-[50%] bg-[#5E1719]/[0.05]" aria-hidden="true" />
+              <div className="relative flex h-20 w-20 items-center justify-center rounded-3xl bg-[#5E1719] text-white shadow-lg shadow-[#5E1719]/20 ring-8 ring-[#5E1719]/5">
+                <FilePlus className="h-10 w-10" aria-hidden="true" />
+              </div>
+              <h2 className="relative mt-6 font-display text-xl font-bold text-[#4A1214] sm:text-2xl">Aún no tiene depósitos</h2>
+              <p className="relative mt-2 max-w-md text-sm leading-6 text-[#6B7280]">Cargue su tesis, proyecto o trabajo académico para iniciar el proceso de revisión.</p>
+              <button type="button" onClick={openDeposit} className="btn-primary relative mt-5">
+                <Plus className="h-4 w-4" aria-hidden="true" /> Crear mi primer depósito
+              </button>
+            </div>
           ) : (
             <EmptyState
               icon={<FileText className="h-6 w-6" aria-hidden="true" />}
@@ -204,16 +233,28 @@ export default function MyDepositsPage() {
             ))}
           </div>
         )}
+        </>
+        )}
       </main>
     </div>
   );
 }
 
-function MiniStat({ value, label, tone = 'text-unior-950' }: { value: number; label: string; tone?: string }) {
+function MiniStat({ value, label, icon: Icon, tone }: { value: number; label: string; icon: LucideIcon; tone: 'wine' | 'gold' | 'green' }) {
+  const styles = {
+    wine: 'bg-[#5E1719]/[0.04] text-[#5E1719] ring-[#5E1719]/10',
+    gold: 'bg-[#C87D32]/[0.08] text-[#A65F16] ring-[#C87D32]/15',
+    green: 'bg-emerald-700/[0.06] text-emerald-700 ring-emerald-700/10',
+  }[tone];
   return (
-    <div className="rounded-xl border border-unior-900/10 bg-paper-50/75 px-3.5 py-2">
-      <span className={`font-display text-xl font-semibold leading-none ${tone}`}>{value}</span>
-      <span className="ml-1.5 text-[9px] font-extrabold uppercase tracking-[0.12em] text-ink-soft/45">{label}</span>
+    <div className={`flex min-w-0 items-center gap-3 rounded-2xl border border-white bg-white px-4 py-3 shadow-sm ring-1 ${styles}`}>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-current/10">
+        <Icon className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <div className="min-w-0">
+        <p className="font-display text-2xl font-bold leading-none text-[#251719]">{value}</p>
+        <p className="mt-1 truncate text-xs font-semibold text-[#6B7280]">{label}</p>
+      </div>
     </div>
   );
 }

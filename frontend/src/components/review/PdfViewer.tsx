@@ -3,7 +3,7 @@ import { Download, ExternalLink, FileText } from 'lucide-react';
 import { fetchPdfBlob } from '../../api/services';
 import { Skeleton } from '../ui/Skeleton';
 
-export default function PdfViewer({ bitstreamId, fileName }: { bitstreamId?: string; fileName?: string }) {
+export default function PdfViewer({ bitstreamId, fileName, publicAccess = false }: { bitstreamId?: string; fileName?: string; publicAccess?: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState('');
 
@@ -13,7 +13,7 @@ export default function PdfViewer({ bitstreamId, fileName }: { bitstreamId?: str
     let active = true;
     setError('');
     setUrl(null);
-    fetchPdfBlob(bitstreamId)
+    fetchPdfBlob(bitstreamId, publicAccess)
       .then((objectUrl) => {
         created = objectUrl;
         if (active) setUrl(objectUrl);
@@ -26,7 +26,7 @@ export default function PdfViewer({ bitstreamId, fileName }: { bitstreamId?: str
       active = false;
       if (created) URL.revokeObjectURL(created);
     };
-  }, [bitstreamId]);
+  }, [bitstreamId, publicAccess]);
 
   if (!bitstreamId) {
     return (
@@ -66,9 +66,11 @@ export default function PdfViewer({ bitstreamId, fileName }: { bitstreamId?: str
           <Download className="h-3.5 w-3.5" aria-hidden="true" /> Descargar PDF
         </a>
       </div>
-      <object data={url} type="application/pdf" className="h-[70vh] w-full rounded border bg-white" aria-label={`Visor del documento ${fileName ?? ''}`.trim()}>
-        <iframe src={url} title={fileName ? `Visor PDF: ${fileName}` : 'Visor PDF'} className="h-[70vh] w-full" />
-      </object>
+      <iframe
+        src={url}
+        title={fileName ? `Visor PDF: ${fileName}` : 'Visor PDF'}
+        className="h-[70vh] w-full rounded border bg-white"
+      />
     </div>
   );
 }

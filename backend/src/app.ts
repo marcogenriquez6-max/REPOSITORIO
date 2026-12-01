@@ -21,7 +21,14 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(requestContext);
-app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'same-site' },
+  contentSecurityPolicy: {
+    directives: {
+      frameSrc: ["'self'", 'blob:'],
+    },
+  },
+}));
 app.use(cors({ origin: env.corsOrigins, credentials: true, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false }));

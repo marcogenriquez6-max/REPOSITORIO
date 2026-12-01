@@ -172,7 +172,10 @@ export default function ReviewInboxPage() {
 
         {!isLoading && data && data.items.length > 0 && (
           <>
-            <div className="card overflow-hidden">
+            <div className="stagger-fade space-y-3 lg:hidden">
+              {data.items.map((item) => <ReviewCard key={item.id} item={item} />)}
+            </div>
+            <div className="card hidden overflow-hidden lg:block">
               <div className="overflow-x-auto">
                 <table className="table-unior">
                   <thead>
@@ -269,5 +272,40 @@ function Row({ item }: { item: Item }) {
         </Link>
       </td>
     </tr>
+  );
+}
+
+function ReviewCard({ item }: { item: Item }) {
+  const title = meta(item, 'title') || 'Sin título';
+  const author = meta(item, 'contributor', 'author') || 'Sin autor registrado';
+  const observations = item._count?.observations ?? 0;
+
+  return (
+    <article className="rounded-2xl border border-unior-900/10 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <StatusBadge status={item.status as ItemStatus} />
+        <span className="text-[11px] font-medium text-ink-soft/50">{formatDate(item.submittedAt)}</span>
+      </div>
+      <Link to={`/dashboard/review/${item.id}`} className="mt-3 block text-sm font-extrabold leading-snug text-unior-950 hover:text-unior-700">
+        {title}
+      </Link>
+      <p className="mt-1 text-xs text-ink-soft/60">{author}</p>
+      <p className="mt-3 border-t border-unior-900/[0.06] pt-3 text-[11px] font-semibold text-ink-soft/60">
+        {item.collection?.community?.name ?? 'Sin comunidad'} / {item.collection?.name ?? 'Sin colección'}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] text-ink-soft/55">
+          Revisor: <span className="font-bold text-unior-900">{item.assignedReviewer?.fullName ?? 'Sin asignar'}</span>
+        </span>
+        {observations > 0 && (
+          <span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">
+            {observations} observaciones
+          </span>
+        )}
+      </div>
+      <Link to={`/dashboard/review/${item.id}`} className="btn-primary mt-4 w-full justify-center !py-2.5 text-xs">
+        Abrir revisión <ChevronRight className="h-4 w-4" aria-hidden="true" />
+      </Link>
+    </article>
   );
 }

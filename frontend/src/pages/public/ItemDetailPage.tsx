@@ -186,7 +186,7 @@ export default function ItemDetailPage() {
                 </p>
               </div>
             ) : (
-              <PdfViewer bitstreamId={primaryPdf?.id} fileName={primaryPdf?.originalName} />
+              <PdfViewer bitstreamId={primaryPdf?.id} fileName={primaryPdf?.originalName} publicAccess />
             )}
           </section>
         </div>

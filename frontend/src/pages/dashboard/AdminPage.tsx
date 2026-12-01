@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, ClipboardCheck, Download, FileText, Pencil, Search, Trash2, Users, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, Clock3, ClipboardCheck, Download, FileText, Library, Mail, Pencil, Search, ShieldCheck, Trash2, Users, type LucideIcon } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import EditDepositPanel from '../../components/dashboard/EditDepositPanel';
 import { adminApi, itemsApi, catalogApi, usersApi, reviewApi } from '../../api/services';
@@ -16,6 +16,8 @@ const ROLE_BADGES: Record<User['role'], string> = {
   REVISOR: 'badge-blue',
   DEPOSITANTE: 'badge-slate',
 };
+
+type AdminSection = 'resumen' | 'catalogos' | 'usuarios' | 'documentos';
 
 export default function AdminPage() {
   const queryClient = useQueryClient();
@@ -39,6 +41,7 @@ export default function AdminPage() {
   const [itemSearch, setItemSearch] = useState('');
   const [itemPage, setItemPage] = useState(1);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [section, setSection] = useState<AdminSection>('resumen');
   const { data: stats, isLoading: statsLoading } = useQuery({ queryKey: ['admin-stats'], queryFn: adminApi.stats });
   const { data: communities = [] } = useQuery({
     queryKey: ['communities', 'admin'],
@@ -238,6 +241,29 @@ export default function AdminPage() {
           </div>
         </header>
 
+        <nav className="card flex gap-1 overflow-x-auto p-1.5" aria-label="Secciones de administración" role="tablist">
+          {([
+            { id: 'resumen', label: 'Resumen', icon: ClipboardCheck },
+            { id: 'catalogos', label: 'Catálogos', icon: Library },
+            { id: 'usuarios', label: 'Usuarios', icon: Users },
+            { id: 'documentos', label: 'Documentos', icon: FileText },
+          ] as const).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={section === id}
+              onClick={() => setSection(id)}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
+                section === id ? 'bg-unior-950 text-white shadow-sm' : 'text-ink-soft/60 hover:bg-paper-50 hover:text-unior-950'
+              }`}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </nav>
+
         {editingItemId && (
           <EditDepositPanel
             itemId={editingItemId}
@@ -250,6 +276,8 @@ export default function AdminPage() {
           />
         )}
 
+        {section === 'resumen' && (
+          <>
         {statsLoading ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[0, 1, 2, 3].map((key) => <div key={key} className="stat-card h-28 animate-pulse bg-white/40" />)}
@@ -330,9 +358,12 @@ export default function AdminPage() {
           )}
 
         </section>
+          </>
+        )}
 
-        <section className="grid gap-4 lg:grid-cols-3">
-          <form className="card card-body space-y-4" onSubmit={(event) => { event.preventDefault(); createCommunity.mutate(); }}>
+        {(section === 'catalogos' || section === 'usuarios') && (
+        <section className="grid gap-4 lg:grid-cols-2">
+          <form className={section === 'catalogos' ? 'card card-body space-y-4' : 'hidden'} onSubmit={(event) => { event.preventDefault(); createCommunity.mutate(); }}>
             <div>
               <p className="eyebrow">Jerarquía</p>
               <h2 className="mt-1.5 section-title">Nueva comunidad</h2>
@@ -353,7 +384,7 @@ export default function AdminPage() {
               {createCommunity.isPending ? 'Creando…' : 'Crear comunidad'}
             </button>
           </form>
-          <form className="card card-body space-y-4" onSubmit={(event) => { event.preventDefault(); createUser.mutate(); }}>
+          <form className={section === 'usuarios' ? 'card card-body space-y-4' : 'hidden'} onSubmit={(event) => { event.preventDefault(); createUser.mutate(); }}>
             <div>
               <p className="eyebrow">Altas</p>
               <h2 className="mt-1.5 section-title">Nuevo usuario</h2>
@@ -386,7 +417,7 @@ export default function AdminPage() {
             </button>
           </form>
 
-          <form className="card card-body space-y-4" onSubmit={(event) => { event.preventDefault(); createCollection.mutate(); }}>
+          <form className={section === 'catalogos' ? 'card card-body space-y-4' : 'hidden'} onSubmit={(event) => { event.preventDefault(); createCollection.mutate(); }}>
             <div>
               <p className="eyebrow">Organización</p>
               <h2 className="mt-1.5 section-title">Nueva colección</h2>
@@ -408,7 +439,9 @@ export default function AdminPage() {
             </button>
           </form>
         </section>
+        )}
 
+        {section === 'catalogos' && (
         <section className="grid gap-4 lg:grid-cols-2">
           <div className="card overflow-hidden">
             <div className="border-b border-unior-900/10 bg-paper-50/60 px-5 py-4">
@@ -508,7 +541,9 @@ export default function AdminPage() {
             </div>
           </div>
         </section>
+        )}
 
+        {section === 'documentos' && (
         <section className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-unior-900/10 bg-paper-50/60 px-5 py-4">
             <div>
@@ -581,7 +616,9 @@ export default function AdminPage() {
             </div>
           )}
         </section>
+        )}
 
+        {section === 'resumen' && (
         <section className="card card-body">
           <div>
             <p className="eyebrow">Uso del repositorio</p>
@@ -617,44 +654,52 @@ export default function AdminPage() {
             </div>
           </div>
         </section>
+        )}
 
+        {section === 'usuarios' && (
         <section className="card overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-unior-900/10 bg-paper-50/60 px-5 py-4">
-            <div>
-              <h2 className="section-title">Usuarios del sistema</h2>
-              <p className="mt-0.5 text-[11px] text-ink-soft/45">{usersData?.pagination.total ?? 0} cuentas registradas</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <label className="relative">
+          <div className="border-b border-unior-900/10 bg-gradient-to-br from-paper-50 via-white to-brand-50/40 px-5 py-5 sm:px-6">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <p className="eyebrow">Accesos y permisos</p>
+                <h2 className="mt-1 section-title">Usuarios del sistema</h2>
+                <p className="mt-1 text-xs text-ink-soft/55">
+                  {usersData?.pagination.total ?? 0} cuentas registradas · {reviewers.length} revisores activos
+                </p>
+              </div>
+              <label className="relative block w-full lg:max-w-sm">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft/40" aria-hidden="true" />
                 <input
                   value={userSearch}
                   onChange={(event) => { setUserSearch(event.target.value); setUserPage(1); }}
-                  className="input min-w-56 py-2 pl-9"
-                  placeholder="Buscar usuarios…"
-                  aria-label="Buscar usuarios"
+                  className="input py-2.5 pl-9 shadow-sm"
+                  placeholder="Buscar por nombre o correo…"
+                  aria-label="Buscar usuarios por nombre o correo"
                 />
               </label>
-              <span className="chip"><Users className="h-3.5 w-3.5" aria-hidden="true" /> {reviewers.length} revisores</span>
             </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead>
-                <tr>
-                  <th className="th-unior">Usuario</th>
-                  <th className="th-unior">Correo</th>
-                  <th className="th-unior">Rol</th>
-                  <th className="th-unior">Estado</th>
-                  <th className="th-unior">Último acceso</th>
-                  <th className="th-unior">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {usersLoading && <tr><td colSpan={6} className="p-4"><TableSkeleton rows={3} /></td></tr>}
-                {!usersLoading && users.length === 0 && (
-                  <tr><td colSpan={6} className="p-6 text-center text-ink-soft/50">No hay usuarios registrados.</td></tr>
-                )}
+          <div className="p-4 sm:p-5">
+            {usersLoading ? (
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {[0, 1, 2, 3, 4, 5].map((key) => (
+                  <div key={key} className="rounded-2xl border border-unior-900/10 bg-white p-4">
+                    <TableSkeleton rows={2} />
+                  </div>
+                ))}
+              </div>
+            ) : users.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-unior-900/15 bg-paper-50/60 px-5 py-12 text-center">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-unior-700 shadow-sm ring-1 ring-unior-900/5">
+                  <Users className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h3 className="mt-3 text-sm font-bold text-unior-950">No se encontraron usuarios</h3>
+                <p className="mt-1 text-xs text-ink-soft/55">
+                  {userSearch ? 'Pruebe con otro nombre o correo electrónico.' : 'Las cuentas creadas aparecerán aquí.'}
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {users.map((user) => (
                   <UserRow
                     key={user.id}
@@ -666,11 +711,11 @@ export default function AdminPage() {
                     }}
                   />
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
           </div>
           {usersData && usersData.pagination.pages > 1 && (
-            <div className="flex items-center justify-between border-t border-unior-900/10 px-5 py-3 text-xs text-ink-soft/55">
+            <div className="flex items-center justify-between border-t border-unior-900/10 bg-paper-50/50 px-5 py-3 text-xs text-ink-soft/55">
               <span>Página {usersData.pagination.page} de {usersData.pagination.pages}</span>
               <div className="flex gap-2">
                 <button type="button" disabled={userPage <= 1} onClick={() => setUserPage((page) => page - 1)} className="btn-secondary !px-3 !py-1.5 disabled:opacity-40">Anterior</button>
@@ -679,6 +724,7 @@ export default function AdminPage() {
             </div>
           )}
         </section>
+        )}
       </main>
     </div>
   );
@@ -718,56 +764,83 @@ function UserRow({
   const [fullName, setFullName] = useState(user.fullName);
   const [email, setEmail] = useState(user.email);
   const [role, setRole] = useState<User['role']>(user.role);
+  const initials = user.fullName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toLocaleUpperCase('es');
 
   if (editing) {
     return (
-      <tr className="border-t border-unior-900/[0.06] bg-brand-300/5">
-        <td className="td-unior"><input value={fullName} onChange={(event) => setFullName(event.target.value)} className="input py-2" aria-label="Nombre completo" /></td>
-        <td className="td-unior"><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="input py-2" aria-label="Correo electrónico" /></td>
-        <td className="td-unior">
-          <select value={role} onChange={(event) => setRole(event.target.value as User['role'])} className="input py-2">
-            <option value="DEPOSITANTE">Depositante</option>
-            <option value="REVISOR">Revisor</option>
-            <option value="ADMIN">Administrador</option>
-          </select>
-        </td>
-        <td className="td-unior">{user.isActive ? 'Activo' : 'Inactivo'}</td>
-        <td className="td-unior text-xs text-ink-soft/55">{user.lastLoginAt ? formatDate(user.lastLoginAt, true) : 'Nunca'}</td>
-        <td className="td-unior">
-          <div className="flex gap-2">
-            <button type="button" onClick={async () => { await onEdit({ fullName: fullName.trim(), email: email.trim(), role }); setEditing(false); }} className="btn-primary !px-3 !py-1.5 text-xs">Guardar</button>
-            <button type="button" onClick={() => setEditing(false)} className="btn-secondary !px-3 !py-1.5 text-xs">Cancelar</button>
+      <article className="rounded-2xl border border-brand-500/30 bg-brand-50/50 p-4 shadow-sm">
+        <div className="mb-4 flex items-center gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-unior-950 text-sm font-extrabold text-brand-300">{initials}</span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-unior-950">Editar cuenta</h3>
+            <p className="truncate text-[11px] text-ink-soft/55">{user.email}</p>
           </div>
-        </td>
-      </tr>
+        </div>
+        <div className="space-y-3">
+          <label className="block">
+            <span className="label">Nombre completo</span>
+            <input value={fullName} onChange={(event) => setFullName(event.target.value)} className="input mt-1.5 py-2" aria-label="Nombre completo" />
+          </label>
+          <label className="block">
+            <span className="label">Correo electrónico</span>
+            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="input mt-1.5 py-2" aria-label="Correo electrónico" />
+          </label>
+          <label className="block">
+            <span className="label">Rol del usuario</span>
+            <select value={role} onChange={(event) => setRole(event.target.value as User['role'])} className="input mt-1.5 py-2">
+              <option value="DEPOSITANTE">Depositante</option>
+              <option value="REVISOR">Revisor</option>
+              <option value="ADMIN">Administrador</option>
+            </select>
+          </label>
+          <div className="flex gap-2 pt-1">
+            <button type="button" onClick={async () => { await onEdit({ fullName: fullName.trim(), email: email.trim(), role }); setEditing(false); }} className="btn-primary flex-1 !py-2 text-xs">Guardar cambios</button>
+            <button type="button" onClick={() => setEditing(false)} className="btn-secondary !py-2 text-xs">Cancelar</button>
+          </div>
+        </div>
+      </article>
     );
   }
 
   return (
-    <tr className="border-t border-unior-900/[0.06] transition-colors duration-150 hover:bg-brand-200/[0.08]">
-      <td className="td-unior font-bold text-unior-950">{user.fullName}</td>
-      <td className="td-unior text-xs text-ink-soft/70">{user.email}</td>
-      <td className="td-unior"><span className={ROLE_BADGES[user.role]}>{ROLE_LABELS[user.role]}</span></td>
-      <td className="td-unior">
-        <span className={`${user.isActive ? 'badge-green' : 'badge-slate'} inline-flex items-center gap-1`}>
-          <span className={`h-1 w-1 rounded-full ${user.isActive ? 'bg-emerald-500' : 'bg-slate-400'}`} aria-hidden="true" />
-          {user.isActive ? 'Activo' : 'Inactivo'}
+    <article className="group rounded-2xl border border-unior-900/10 bg-white p-4 shadow-[0_8px_24px_-22px_rgba(61,15,16,.55)] transition duration-200 hover:-translate-y-0.5 hover:border-brand-500/30 hover:shadow-[0_16px_30px_-22px_rgba(61,15,16,.35)]">
+      <div className="flex items-start gap-3">
+        <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-sm font-extrabold ring-1 ${user.role === 'ADMIN' ? 'bg-unior-950 text-brand-300 ring-unior-900/10' : user.role === 'REVISOR' ? 'bg-blue-50 text-blue-800 ring-blue-200' : 'bg-paper-50 text-unior-800 ring-unior-900/10'}`} aria-hidden="true">
+          {initials}
         </span>
-      </td>
-      <td className="td-unior text-xs text-ink-soft/55">{user.lastLoginAt ? formatDate(user.lastLoginAt, true) : 'Nunca'}</td>
-      <td className="td-unior">
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setEditing(true)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-unior-900/10 text-unior-800 hover:bg-unior-50" aria-label={`Editar a ${user.fullName}`}>
-            <Pencil className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button type="button" onClick={() => onToggle(!user.isActive)} className="btn-secondary !px-3 !py-1.5 text-xs">
-            {user.isActive ? 'Desactivar' : 'Activar'}
-          </button>
-          <button type="button" onClick={onDelete} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50" aria-label={`Eliminar a ${user.fullName}`}>
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-          </button>
+        <div className="min-w-0 flex-1 pt-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <h3 className="min-w-0 truncate text-sm font-extrabold text-unior-950">{user.fullName}</h3>
+            <span className={`${user.isActive ? 'badge-green' : 'badge-slate'} inline-flex items-center gap-1`}>
+              <span className={`h-1 w-1 rounded-full ${user.isActive ? 'bg-emerald-500' : 'bg-slate-400'}`} aria-hidden="true" />
+              {user.isActive ? 'Activo' : 'Inactivo'}
+            </span>
+          </div>
+          <span className={`mt-1.5 inline-flex ${ROLE_BADGES[user.role]}`}>{ROLE_LABELS[user.role]}</span>
         </div>
-      </td>
-    </tr>
+      </div>
+      <div className="mt-4 space-y-2 border-t border-unior-900/[0.06] pt-3">
+        <p className="flex min-w-0 items-center gap-2 text-xs text-ink-soft/65">
+          <Mail className="h-3.5 w-3.5 shrink-0 text-unior-700/60" aria-hidden="true" />
+          <span className="truncate">{user.email}</span>
+        </p>
+        <p className="flex items-center gap-2 text-[11px] text-ink-soft/50">
+          <Clock3 className="h-3.5 w-3.5 shrink-0 text-unior-700/50" aria-hidden="true" />
+          Último acceso: {user.lastLoginAt ? formatDate(user.lastLoginAt, true) : 'Nunca'}
+        </p>
+      </div>
+      <div className="mt-4 flex items-center gap-2">
+        <button type="button" onClick={() => setEditing(true)} className="btn-secondary inline-flex flex-1 items-center justify-center gap-1.5 !py-2 text-xs">
+          <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Editar
+        </button>
+        <button type="button" onClick={() => onToggle(!user.isActive)} className="inline-flex items-center gap-1.5 rounded-xl border border-unior-900/10 px-3 py-2 text-xs font-bold text-unior-800 transition hover:border-brand-500/30 hover:bg-brand-50">
+          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          {user.isActive ? 'Desactivar' : 'Activar'}
+        </button>
+        <button type="button" onClick={onDelete} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-red-200 text-red-600 transition hover:bg-red-50" aria-label={`Eliminar a ${user.fullName}`}>
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+    </article>
   );
 }

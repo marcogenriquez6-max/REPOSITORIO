@@ -10,7 +10,23 @@ import { buildItemsWhere } from './items.query';
 
 const detailInclude = {
   metadata: { orderBy: [{ element: 'asc' }, { qualifier: 'asc' }, { place: 'asc' }] },
-  bitstreams: { orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }] },
+  bitstreams: {
+    select: {
+      id: true,
+      filePath: true,
+      originalName: true,
+      mimeType: true,
+      sizeBytes: true,
+      sha256Hash: true,
+      bundle: true,
+      downloadCount: true,
+      isPrimary: true,
+      description: true,
+      itemId: true,
+      createdAt: true,
+    },
+    orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
+  },
   collection: { include: { community: true } },
   creator: { select: { id: true, fullName: true, email: true, role: true } },
   assignedReviewer: { select: { id: true, fullName: true, email: true } },

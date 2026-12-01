@@ -87,11 +87,10 @@ export default function Sidebar() {
             Explorar documentos
           </Link>
         </nav>
+        <p className="px-4 pb-4 pt-1 text-[11px] leading-5 text-white/60">
+          Repositorio Institucional UNIOR · Metadatos Dublin Core
+        </p>
       </div>
-
-      <p className="mt-3 px-1 text-[10px] leading-5 text-ink-soft/30">
-        Repositorio Institucional UNIOR · Metadatos Dublin Core
-      </p>
     </aside>
   );
 }

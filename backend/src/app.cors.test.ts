@@ -61,4 +61,12 @@ describe('CORS policy', () => {
 
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
   });
+
+  it('allows the PDF preview blob in frames while keeping embedded objects disabled', async () => {
+    const response = await preflight('https://allowed.example');
+    const policy = response.headers['content-security-policy'];
+
+    expect(policy).toContain("frame-src 'self' blob:");
+    expect(policy).toContain("object-src 'none'");
+  });
 });
