@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, CheckCircle2, Clock3, Eye, FilePlus, FileText, Layers, MessageSquare, Pencil, Plus, Search, type LucideIcon } from 'lucide-react';
+import { CheckCircle2, Clock3, Eye, FilePlus, FileText, Layers, MessageSquare, Pencil, Plus, Search, type LucideIcon } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
+import DashboardHero from '../../components/dashboard/DashboardHero';
 import UploadWizard from '../../components/dashboard/UploadWizard';
 import EditDepositPanel from '../../components/dashboard/EditDepositPanel';
 import Alert from '../../components/ui/Alert';
@@ -89,21 +90,12 @@ export default function MyDepositsPage() {
       <main className="min-w-0 w-full flex-1 space-y-5">
         {!formOpen && (
         <>
-          <header className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-[#4A1214] via-[#64141A] to-[#8A1424] px-5 py-5 text-white shadow-[0_12px_30px_-18px_rgba(74,18,20,.75)] sm:px-7 sm:py-6">
-            <div className="pointer-events-none absolute -right-8 -top-16 h-56 w-56 rounded-full border border-white/10" aria-hidden="true" />
-            <div className="pointer-events-none absolute -right-2 -top-8 h-44 w-44 rounded-full border border-white/[0.06]" aria-hidden="true" />
-            <BookOpen className="pointer-events-none absolute -bottom-8 right-7 h-36 w-36 -rotate-6 text-white/[0.08] sm:right-14" aria-hidden="true" />
-            <div className="relative flex items-center gap-4">
-              <span className="hidden h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 sm:flex">
-                <FilePlus className="h-8 w-8 text-white" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/75">Área del depositante</p>
-                <h1 className="mt-1 font-display text-2xl font-bold leading-tight text-white sm:text-3xl">Mis depósitos</h1>
-                <p className="mt-1 max-w-2xl text-sm leading-5 text-white/80">Gestione sus documentos, corrija observaciones y siga el estado de la revisión.</p>
-              </div>
-            </div>
-          </header>
+          <DashboardHero
+            eyebrow="Área del depositante"
+            title="Mis depósitos"
+            description="Gestione sus documentos, corrija observaciones y siga el estado de la revisión."
+            icon={FilePlus}
+          />
 
           <section className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[repeat(3,minmax(0,1fr))_auto]" aria-label="Resumen de depósitos">
             <MiniStat value={counts.TODOS ?? 0} label="Depósitos" icon={Layers} tone="wine" />

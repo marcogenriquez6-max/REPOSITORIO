@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, Clock3, ClipboardCheck, Download, FileText, Library, Mail, Pencil, Search, ShieldCheck, Trash2, Users, type LucideIcon } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
+import DashboardHero from '../../components/dashboard/DashboardHero';
 import EditDepositPanel from '../../components/dashboard/EditDepositPanel';
 import { adminApi, itemsApi, catalogApi, usersApi, reviewApi } from '../../api/services';
 import { getErrorMessage } from '../../api/errors';
@@ -227,19 +228,16 @@ export default function AdminPage() {
     <div className="page-shell flex flex-col gap-6 md:flex-row">
       <Sidebar />
       <main className="min-w-0 flex-1 space-y-5">
-        <header className="card-premium relative overflow-hidden p-6 sm:p-7">
-          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-gold-200/35 blur-3xl" aria-hidden="true" />
-          <div className="relative flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="eyebrow">Control institucional</p>
-              <h1 className="mt-2 page-title">Administración</h1>
-              <p className="page-subtitle">Supervise la operación del repositorio y asigne responsables de revisión.</p>
-            </div>
-            <Link to="/dashboard/review" className="link-arrow">
+        <DashboardHero
+          eyebrow="Control institucional"
+          title="Administración"
+          description="Supervise la operación del repositorio y asigne responsables de revisión."
+          icon={ShieldCheck}
+        >
+            <Link to="/dashboard/review" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white transition hover:bg-white/15">
               Ir a la bandeja <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
-          </div>
-        </header>
+        </DashboardHero>
 
         <nav className="card flex gap-1 overflow-x-auto p-1.5" aria-label="Secciones de administración" role="tablist">
           {([

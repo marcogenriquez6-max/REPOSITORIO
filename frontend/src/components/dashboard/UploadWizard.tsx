@@ -4,10 +4,11 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, FilePlus, FileText, Send, UploadCloud, X } from 'lucide-react';
+import { FilePlus, FileText, Send, UploadCloud, X } from 'lucide-react';
 import { catalogApi, depositApi, itemsApi } from '../../api/services';
 import { getErrorMessage } from '../../api/errors';
 import { useAuth } from '../../context/AuthContext';
+import DashboardHero from './DashboardHero';
 import Alert from '../ui/Alert';
 import { formatBytes } from '../../lib/format';
 
@@ -203,20 +204,12 @@ export default function UploadWizard({ onDone }: { onDone: (message: string) => 
 
   return (
     <form onSubmit={submit} className="box-border w-full space-y-4">
-      <header className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-r from-[#4A1214] via-[#64141A] to-[#8A1424] px-5 py-5 text-white shadow-[0_12px_30px_-18px_rgba(74,18,20,.75)] sm:px-7 sm:py-6">
-        <div className="pointer-events-none absolute -right-8 -top-16 h-56 w-56 rounded-full border border-white/10" aria-hidden="true" />
-        <BookOpen className="pointer-events-none absolute -bottom-8 right-7 h-36 w-36 -rotate-6 text-white/[0.08] sm:right-14" aria-hidden="true" />
-        <div className="relative flex items-center gap-4">
-          <span className="hidden h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 sm:flex">
-            <FilePlus className="h-8 w-8 text-white" aria-hidden="true" />
-          </span>
-          <div>
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/75">Nuevo depósito</p>
-            <h2 className="mt-1 font-display text-2xl font-bold leading-tight text-white sm:text-3xl">Describa su trabajo</h2>
-            <p className="mt-1 max-w-2xl text-sm leading-5 text-white/80">Complete los datos académicos y adjunte el PDF para enviarlo a revisión.</p>
-          </div>
-        </div>
-      </header>
+      <DashboardHero
+        eyebrow="Nuevo depósito"
+        title="Describa su trabajo"
+        description="Complete los datos académicos y adjunte el PDF para enviarlo a revisión."
+        icon={FilePlus}
+      />
 
       <ol className="grid grid-cols-1 gap-2 rounded-2xl border border-[#E8E2D9] bg-white/90 p-3 shadow-sm sm:grid-cols-2" aria-label="Pasos para crear el depósito">
           <li aria-current="step" className="flex items-center gap-2.5 rounded-xl border border-[#5E1719]/20 bg-[#FAF7F2] px-3 py-2.5">

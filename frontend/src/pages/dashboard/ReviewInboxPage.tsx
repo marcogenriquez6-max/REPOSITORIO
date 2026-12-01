@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
+import DashboardHero from '../../components/dashboard/DashboardHero';
 import Alert from '../../components/ui/Alert';
 import EmptyState from '../../components/ui/EmptyState';
 import StatusBadge from '../../components/ui/StatusBadge';
@@ -75,20 +76,17 @@ export default function ReviewInboxPage() {
     <div className="page-shell flex flex-col gap-6 md:flex-row">
       <Sidebar />
       <main className="min-w-0 flex-1 space-y-5">
-        <header className="card-premium relative overflow-hidden p-6 sm:p-7">
-          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-gold-200/35 blur-3xl" aria-hidden="true" />
-          <div className="relative flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="eyebrow">Comité académico</p>
-              <h1 className="mt-2 page-title">Bandeja de revisión</h1>
-              <p className="page-subtitle">Documentos pendientes de evaluación, corrección y aprobación.</p>
-            </div>
-            <span className="chip">
-              <Clock3 className="h-3.5 w-3.5 text-brand-600" aria-hidden="true" />
+        <DashboardHero
+          eyebrow="Comité académico"
+          title="Bandeja de revisión"
+          description="Documentos pendientes de evaluación, corrección y aprobación."
+          icon={ClipboardList}
+        >
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white">
+              <Clock3 className="h-3.5 w-3.5 text-white/80" aria-hidden="true" />
               {isFetching && !isLoading ? 'Actualizando…' : `${data?.pagination.total ?? 0} documentos`}
             </span>
-          </div>
-        </header>
+        </DashboardHero>
 
         {data?.indicators && (
           <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 xl:grid-cols-6">

@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { AlertTriangle, ArrowLeft, CheckCircle2, ClipboardCheck } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
+import DashboardHero from '../../components/dashboard/DashboardHero';
 import ReviewModal from '../../components/dashboard/ReviewModal';
 import PdfViewer from '../../components/review/PdfViewer';
 import ChecklistPanel from '../../components/review/ChecklistPanel';
@@ -126,25 +127,17 @@ export default function ReviewDetailPage() {
     <div className="page-shell flex flex-col gap-6 md:flex-row">
       <Sidebar />
       <main className="min-w-0 flex-1 space-y-5">
-        <header className="card-premium relative overflow-hidden rounded-4xl p-6 sm:p-7">
-          <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-gold-200/35 blur-3xl" aria-hidden="true" />
-          <div className="pointer-events-none absolute -bottom-12 -left-12 h-40 w-40 rounded-full bg-brand-200/30 blur-3xl" aria-hidden="true" />
-          <div className="relative flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <button onClick={() => navigate('/dashboard/review')} className="inline-flex items-center gap-1.5 text-[11px] font-bold text-ink-soft/45 transition-all duration-200 hover:gap-2 hover:text-unior-900">
-                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Volver a la bandeja
-              </button>
-              <p className="mt-4 eyebrow">Revisión de documento</p>
-              <h1 className="mt-2 max-w-3xl font-display text-3xl font-semibold leading-tight text-unior-950 sm:text-4xl">{title || 'Documento sin título'}</h1>
-              <p className="mt-2 text-xs font-semibold text-ink-soft/45">
-                {item.collection?.community?.name}
-                <span className="mx-1.5 text-unior-900/15">/</span>
-                {item.collection?.name}
-              </p>
-            </div>
+        <button onClick={() => navigate('/dashboard/review')} className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5E1719] transition hover:gap-2 hover:text-[#8A1424]">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Volver a la bandeja
+        </button>
+        <DashboardHero
+          eyebrow="Revisión de documento"
+          title={title || 'Documento sin título'}
+          description={`${item.collection?.community?.name ?? 'Comunidad'} / ${item.collection?.name ?? 'Colección'}`}
+          icon={ClipboardCheck}
+        >
             <StatusBadge status={item.status} />
-          </div>
-        </header>
+        </DashboardHero>
 
         <section className="card card-body">
           <div className="flex flex-wrap items-start justify-between gap-3">
