@@ -27,10 +27,17 @@ function slugify(s: string) {
 
 async function upsertUser(email: string, fullName: string, role: UserRole, password: string) {
   const passwordHash = await bcrypt.hash(password, 10);
-  return prisma.user.upsert({
-    where: { email },
-    update: { fullName, role, passwordHash, isActive: true },
-    create: { email, fullName, role, passwordHash, isActive: true },
+  return prisma.$transaction(async (tx) => {
+    const user = await tx.user.upsert({
+      where: { email },
+      update: { fullName, role, passwordHash, isActive: true },
+      create: { email, fullName, role, passwordHash, isActive: true },
+    });
+    await tx.refreshSession.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return user;
   });
 }
 

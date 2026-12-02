@@ -15,7 +15,9 @@ import {
 import SearchBar from '../../components/public/SearchBar';
 import ItemCard from '../../components/public/ItemCard';
 import EmptyState from '../../components/ui/EmptyState';
+import Alert from '../../components/ui/Alert';
 import { CardSkeleton } from '../../components/ui/Skeleton';
+import { getErrorMessage } from '../../api/errors';
 import { catalogApi, itemsApi } from '../../api/services';
 import { meta } from '../../lib/format';
 
@@ -26,9 +28,25 @@ const STEPS = [
 ];
 
 export default function HomePage() {
-  const { data: stats } = useQuery({ queryKey: ['public-stats'], queryFn: catalogApi.stats });
-  const { data: facets } = useQuery({ queryKey: ['public-facets'], queryFn: catalogApi.facets });
-  const { data: latest, isLoading: loadingLatest } = useQuery({
+  const {
+    data: stats,
+    isError: statsError,
+    error: statsQueryError,
+    refetch: refetchStats,
+  } = useQuery({ queryKey: ['public-stats'], queryFn: catalogApi.stats });
+  const {
+    data: facets,
+    isError: facetsError,
+    error: facetsQueryError,
+    refetch: refetchFacets,
+  } = useQuery({ queryKey: ['public-facets'], queryFn: catalogApi.facets });
+  const {
+    data: latest,
+    isLoading: loadingLatest,
+    isError: latestError,
+    error: latestQueryError,
+    refetch: refetchLatest,
+  } = useQuery({
     queryKey: ['latest-items'],
     queryFn: () => itemsApi.list({ limit: 6, status: 'PUBLICADO' }),
   });
@@ -99,10 +117,10 @@ export default function HomePage() {
               </figure>
 
               <div className="metric-strip mt-4">
-                <HeroMetric icon={<FileCheck2 className="h-4 w-4" />} value={published} label="Publicados" />
-                <HeroMetric icon={<Building2 className="h-4 w-4" />} value={communities.length} label="Carreras" />
-                <HeroMetric icon={<FolderOpen className="h-4 w-4" />} value={collections.length} label="Colecciones" />
-                <HeroMetric icon={<Download className="h-4 w-4" />} value={stats?.totalDownloads ?? 0} label="Descargas" />
+                <HeroMetric icon={<FileCheck2 className="h-4 w-4" />} value={stats ? published : '—'} label="Publicados" />
+                <HeroMetric icon={<Building2 className="h-4 w-4" />} value={facets ? communities.length : '—'} label="Carreras" />
+                <HeroMetric icon={<FolderOpen className="h-4 w-4" />} value={facets ? collections.length : '—'} label="Colecciones" />
+                <HeroMetric icon={<Download className="h-4 w-4" />} value={stats ? stats.totalDownloads : '—'} label="Descargas" />
               </div>
 
               <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-gold-400/25 bg-gold-100/45 px-4 py-3.5">
@@ -119,6 +137,31 @@ export default function HomePage() {
         </div>
       </section>
 
+      {(statsError || facetsError) && (
+        <section className="page-shell pb-0" aria-label="Estado de estadísticas">
+          <Alert tone="error" title="No se pudieron cargar algunos datos del repositorio">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {statsError && (
+                <span>
+                  Estadísticas: {getErrorMessage(statsQueryError)}{' '}
+                  <button type="button" onClick={() => { void refetchStats(); }} className="font-bold underline underline-offset-2">
+                    Reintentar
+                  </button>
+                </span>
+              )}
+              {facetsError && (
+                <span>
+                  Carreras y colecciones: {getErrorMessage(facetsQueryError)}{' '}
+                  <button type="button" onClick={() => { void refetchFacets(); }} className="font-bold underline underline-offset-2">
+                    Reintentar
+                  </button>
+                </span>
+              )}
+            </div>
+          </Alert>
+        </section>
+      )}
+
       <section className="page-shell">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -129,9 +172,15 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="chip">
               <span className="h-1.5 w-1.5 rounded-full bg-gold-400" aria-hidden="true" />
-              {latest && latest.pagination.total > 0
-                ? `${latest.pagination.total} ${plural(latest.pagination.total, 'documento publicado', 'documentos publicados')}`
-                : 'Catálogo en preparación'}
+              {latestError && !latest
+                ? 'Publicaciones no disponibles'
+                : loadingLatest && !latest
+                  ? 'Cargando publicaciones…'
+                  : latest && latest.pagination.total > 0
+                    ? `${latest.pagination.total} ${plural(latest.pagination.total, 'documento publicado', 'documentos publicados')}`
+                    : latest
+                      ? 'Catálogo en preparación'
+                      : 'Publicaciones no disponibles'}
             </span>
             <Link to="/search" className="btn-secondary">
               Ver todo el catálogo <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -139,10 +188,19 @@ export default function HomePage() {
           </div>
         </div>
 
-        {loadingLatest ? (
+        {loadingLatest && !latest ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }).map((_, index) => <CardSkeleton key={index} />)}
           </div>
+        ) : latestError && !latest ? (
+          <Alert tone="error" title="No se pudieron cargar las últimas publicaciones">
+            <div className="flex flex-wrap items-center gap-3">
+              <span>{getErrorMessage(latestQueryError)}</span>
+              <button type="button" onClick={() => { void refetchLatest(); }} className="font-bold underline underline-offset-2">
+                Reintentar
+              </button>
+            </div>
+          </Alert>
         ) : latest && latest.items.length > 0 ? (
           <div className="stagger-fade grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {latest.items.map((item) => (
@@ -180,7 +238,7 @@ export default function HomePage() {
             <div>
               <p className="eyebrow">Organización académica</p>
               <h2 className="mt-2 font-display text-3xl font-semibold text-unior-950 sm:text-4xl">Comunidades</h2>
-              <p className="section-subtitle">Acceda a las facultades, programas y colecciones del repositorio.</p>
+              <p className="section-subtitle">Explore las carreras, programas y colecciones del repositorio.</p>
             </div>
             <Link to="/communities" className="link-arrow">
               Explorar todas <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -216,13 +274,13 @@ export default function HomePage() {
                 </Link>
               ))}
             </div>
-          ) : (
+          ) : !facetsError ? (
             <EmptyState
               icon={<Building2 className="h-6 w-6" aria-hidden="true" />}
               title="Carreras en preparación"
               description="Las carreras y colecciones se mostrarán aquí cuando estén disponibles."
             />
-          )}
+          ) : null}
         </div>
       </section>
 
@@ -287,7 +345,7 @@ function plural(count: number, singular: string, pluralForm: string) {
   return count === 1 ? singular : pluralForm;
 }
 
-function HeroMetric({ icon, value, label }: { icon: ReactNode; value: number; label: string }) {
+function HeroMetric({ icon, value, label }: { icon: ReactNode; value: number | string; label: string }) {
   return (
     <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white/90 p-3.5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-400/40 hover:shadow-card">
       <div className="pointer-events-none absolute -right-3 -top-3 h-14 w-14 rounded-full bg-brand-200/30 opacity-0 blur-xl transition-opacity duration-300 group-hover:opacity-100" aria-hidden="true" />

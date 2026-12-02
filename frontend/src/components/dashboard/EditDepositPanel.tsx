@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, Save, Trash2, UploadCloud, X } from 'lucide-react';
 import { depositApi, itemsApi } from '../../api/services';
 import { getErrorMessage } from '../../api/errors';
+import ConfirmDialog from '../ui/ConfirmDialog';
 import Alert from '../ui/Alert';
 import { Skeleton } from '../ui/Skeleton';
 import { formatBytes, formatDate, meta, metaAll, OBSERVATION_TYPE_LABELS } from '../../lib/format';
@@ -16,11 +17,17 @@ const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
 const schema = z.object({
   title: z.string().trim().min(3, 'El título es obligatorio').max(300),
-  author: z.string().trim().min(3, 'El autor es obligatorio'),
+  author: z.string().trim().min(3, 'El autor es obligatorio').refine(
+    (value) => value.split(',').some((author) => author.trim().length > 0),
+    'Registre al menos un autor',
+  ),
   advisor: z.string().trim().optional(),
   year: z.string().regex(/^\d{4}$/, 'Ingrese un año válido de 4 dígitos'),
   abstract: z.string().trim().min(10, 'El resumen debe tener al menos 10 caracteres'),
-  keywords: z.string().trim().min(3, 'Registre al menos una palabra clave'),
+  keywords: z.string().trim().min(3, 'Registre al menos una palabra clave').refine(
+    (value) => value.split(',').some((keyword) => keyword.trim().length > 0),
+    'Registre al menos una palabra clave',
+  ),
   type: z.string().trim().min(2, 'El tipo de documento es obligatorio'),
   rights: z.string().trim().min(2, 'Los derechos son obligatorios'),
 });
@@ -74,6 +81,8 @@ export default function EditDepositPanel({ itemId, onClose, onDone }: Props) {
   const [fileError, setFileError] = useState('');
   const [publishDirectly, setPublishDirectly] = useState(false);
   const [stage, setStage] = useState('');
+  const [fileToDelete, setFileToDelete] = useState<{ id: string; name: string } | null>(null);
+  const initializedItemId = useRef<string | null>(null);
   const { register, handleSubmit, watch, reset, formState: { errors } } = useForm<FormValues>({ resolver: zodResolver(schema) });
   const { data: item, isLoading, isError, error } = useQuery({
     queryKey: ['deposit-detail', itemId],
@@ -89,7 +98,8 @@ export default function EditDepositPanel({ itemId, onClose, onDone }: Props) {
   });
 
   useEffect(() => {
-    if (!item) return;
+    if (!item || item.id !== itemId || initializedItemId.current === itemId) return;
+    initializedItemId.current = itemId;
     reset({
       title: meta(item, 'title'),
       author: metaAll(item, 'contributor', 'author').join(', '),
@@ -115,7 +125,10 @@ export default function EditDepositPanel({ itemId, onClose, onDone }: Props) {
         setStage(publishDirectly ? 'Publicando documento…' : 'Enviando a revisión…');
         await depositApi.submit(itemId, publishDirectly);
       }
-      return submit ? 'Documento corregido y reenviado a revisión.' : 'Cambios guardados correctamente.';
+      if (!submit) return 'Cambios guardados correctamente.';
+      return publishDirectly
+        ? 'Documento corregido y enviado para publicación directa.'
+        : 'Documento corregido y reenviado a revisión.';
     },
     onSuccess: (message) => {
       setStage('');
@@ -249,9 +262,7 @@ export default function EditDepositPanel({ itemId, onClose, onDone }: Props) {
                     <button
                       type="button"
                       disabled={removeFile.isPending}
-                      onClick={() => {
-                        if (window.confirm(`¿Eliminar el archivo ${bitstream.originalName}?`)) removeFile.mutate(bitstream.id);
-                      }}
+                      onClick={() => setFileToDelete({ id: bitstream.id, name: bitstream.originalName })}
                       className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-40"
                       aria-label={`Eliminar archivo ${bitstream.originalName}`}
                     >
@@ -268,7 +279,7 @@ export default function EditDepositPanel({ itemId, onClose, onDone }: Props) {
             {file && <p className="mt-2 text-[10px] font-semibold text-emerald-700">Nuevo archivo: {file.name} · {formatBytes(file.size)}</p>}
             {fileError && <p className="mt-2 text-[10px] font-semibold text-red-600">{fileError}</p>}
             <p className="mt-2 text-[10px] leading-4 text-ink-soft/40">El PDF anterior se conserva como versión histórica. Solo se permite PDF de hasta 20 MB.</p>
-            {removeFile.isError && <p className="mt-2 text-xs font-semibold text-red-700">{getErrorMessage(removeFile.error, 'No se pudo eliminar el archivo.')}</p>}
+            {removeFile.isError && !fileToDelete && <p className="mt-2 text-xs font-semibold text-red-700">{getErrorMessage(removeFile.error, 'No se pudo eliminar el archivo.')}</p>}
           </div>
         </div>
 
@@ -302,6 +313,18 @@ export default function EditDepositPanel({ itemId, onClose, onDone }: Props) {
         </button>
         <button type="button" onClick={onClose} className="btn-secondary px-4 py-2 text-xs" disabled={mutation.isPending}>Cancelar</button>
       </div>
+      <ConfirmDialog
+        open={Boolean(fileToDelete)}
+        title="Eliminar archivo PDF"
+        description={fileToDelete ? `¿Desea eliminar “${fileToDelete.name}”? El archivo dejará de estar disponible en este depósito.` : ''}
+        errorMessage={removeFile.isError ? getErrorMessage(removeFile.error, 'No se pudo eliminar el archivo.') : undefined}
+        busy={removeFile.isPending}
+        onCancel={() => setFileToDelete(null)}
+        onConfirm={() => {
+          if (!fileToDelete) return;
+          removeFile.mutate(fileToDelete.id, { onSuccess: () => setFileToDelete(null) });
+        }}
+      />
     </form>
   );
 }

@@ -13,7 +13,8 @@ import PdfViewer from '../../components/review/PdfViewer';
 import ChecklistPanel from '../../components/review/ChecklistPanel';
 import ObservationPanel from '../../components/review/ObservationPanel';
 import ReviewHistory from '../../components/review/ReviewHistory';
-import EmptyState from '../../components/ui/EmptyState';
+import Alert from '../../components/ui/Alert';
+import RetryAlert from '../../components/ui/RetryAlert';
 import { useToast } from '../../components/ui/Toast';
 import StatusBadge from '../../components/ui/StatusBadge';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -65,10 +66,31 @@ export default function ReviewDetailPage() {
     onError: (error: unknown) => notify(getErrorMessage(error, 'No se pudo ejecutar la acción'), 'error'),
   });
 
-  const { data: item, isLoading, isError, error } = useQuery({ queryKey: ['review-detail', itemId], queryFn: () => reviewApi.detail(itemId) });
-  const { data: checks = [] } = useQuery({ queryKey: ['review-checks', itemId], queryFn: () => reviewApi.checks(itemId) });
-  const { data: observations = [] } = useQuery({ queryKey: ['review-observations', itemId], queryFn: () => reviewApi.observations(itemId) });
-  const { data: history = [] } = useQuery({ queryKey: ['review-history', itemId], queryFn: () => reviewApi.history(itemId) });
+  const { data: item, isLoading, isFetching, isError, error, refetch } = useQuery({ queryKey: ['review-detail', itemId], queryFn: () => reviewApi.detail(itemId) });
+  const {
+    data: checksData,
+    isLoading: checksLoading,
+    isError: checksError,
+    error: checksQueryError,
+    refetch: refetchChecks,
+  } = useQuery({ queryKey: ['review-checks', itemId], queryFn: () => reviewApi.checks(itemId) });
+  const {
+    data: observationsData,
+    isLoading: observationsLoading,
+    isError: observationsError,
+    error: observationsQueryError,
+    refetch: refetchObservations,
+  } = useQuery({ queryKey: ['review-observations', itemId], queryFn: () => reviewApi.observations(itemId) });
+  const {
+    data: historyData,
+    isLoading: historyLoading,
+    isError: historyError,
+    error: historyQueryError,
+    refetch: refetchHistory,
+  } = useQuery({ queryKey: ['review-history', itemId], queryFn: () => reviewApi.history(itemId) });
+  const checks = checksData ?? [];
+  const observations = observationsData ?? [];
+  const history = historyData ?? [];
 
   const requestAction = (action: PendingAction) => { setPending(action); };
 
@@ -98,13 +120,9 @@ export default function ReviewDetailPage() {
     return (
       <div className="page-shell flex flex-col gap-6 md:flex-row">
         <Sidebar />
-        <main className="min-w-0 flex-1">
-          <EmptyState
-            icon={<AlertTriangle className="h-6 w-6" aria-hidden="true" />}
-            title="No se pudo cargar la revisión"
-            description={getErrorMessage(error, 'El documento no existe o no tiene permisos para revisarlo.')}
-            action={<button type="button" onClick={() => navigate('/dashboard/review')} className="btn-secondary">Volver a la bandeja</button>}
-          />
+        <main className="min-w-0 flex-1 space-y-3">
+          <RetryAlert title="No se pudo cargar la revisión" error={error} onRetry={() => { void refetch(); }} isRetrying={isFetching} />
+          <button type="button" onClick={() => navigate('/dashboard/review')} className="btn-secondary">Volver a la bandeja</button>
         </main>
       </div>
     );
@@ -121,7 +139,13 @@ export default function ReviewDetailPage() {
   const mandatoryChecks = checks.filter((check) => check.mandatory);
   const missingChecks = mandatoryChecks.filter((check) => !(check.passed && check.computed));
   const pendingObservations = observations.filter((observation) => observation.status === 'PENDIENTE');
-  const canApprove = inReview && checks.length > 0 && missingChecks.length === 0 && pendingObservations.length === 0;
+  const canApprove = inReview
+    && Boolean(checksData?.length)
+    && observationsData !== undefined
+    && !checksError
+    && !observationsError
+    && missingChecks.length === 0
+    && pendingObservations.length === 0;
 
   return (
     <div className="page-shell flex flex-col gap-6 md:flex-row">
@@ -186,15 +210,33 @@ export default function ReviewDetailPage() {
         <section className="card overflow-hidden">
           <div className="flex flex-wrap gap-1 border-b border-unior-900/10 bg-paper-50/50 p-2.5">
             <TabButton active={tab === 'pdf'} onClick={() => setTab('pdf')}>PDF</TabButton>
-            <TabButton active={tab === 'checks'} onClick={() => setTab('checks')}>Checklist ({checks.filter((check) => check.passed).length}/{checks.length})</TabButton>
-            <TabButton active={tab === 'observations'} onClick={() => setTab('observations')}>Observaciones ({pendingObservations.length})</TabButton>
+            <TabButton active={tab === 'checks'} onClick={() => setTab('checks')}>Checklist ({checksData ? `${checks.filter((check) => check.passed).length}/${checks.length}` : checksError ? '—' : '…'})</TabButton>
+            <TabButton active={tab === 'observations'} onClick={() => setTab('observations')}>Observaciones ({observationsData ? pendingObservations.length : observationsError ? '—' : '…'})</TabButton>
             <TabButton active={tab === 'history'} onClick={() => setTab('history')}>Historial</TabButton>
           </div>
           <div className="p-4 sm:p-5">
             {tab === 'pdf' && <PdfViewer bitstreamId={primaryPdf?.id} fileName={primaryPdf?.originalName} />}
-            {tab === 'checks' && <ChecklistPanel itemId={itemId} checks={checks} canEdit={Boolean(canReview && inReview)} />}
-            {tab === 'observations' && <ObservationPanel itemId={itemId} observations={observations} canEdit={Boolean(canReview && inReview)} />}
-            {tab === 'history' && <ReviewHistory entries={history} />}
+            {tab === 'checks' && (
+              <>
+                {checksLoading && <Alert tone="info" title="Cargando checklist">Espere mientras se consultan los requisitos del documento.</Alert>}
+                {checksError && <RetryAlert title="No se pudo cargar el checklist" error={checksQueryError} onRetry={() => { void refetchChecks(); }} />}
+                {checksData && <ChecklistPanel itemId={itemId} checks={checks} canEdit={Boolean(canReview && inReview && !checksError)} />}
+              </>
+            )}
+            {tab === 'observations' && (
+              <>
+                {observationsLoading && <Alert tone="info" title="Cargando observaciones">Espere mientras se consulta el estado de las observaciones.</Alert>}
+                {observationsError && <RetryAlert title="No se pudieron cargar las observaciones" error={observationsQueryError} onRetry={() => { void refetchObservations(); }} />}
+                {observationsData && <ObservationPanel itemId={itemId} observations={observations} canEdit={Boolean(canReview && inReview && !observationsError)} />}
+              </>
+            )}
+            {tab === 'history' && (
+              <>
+                {historyLoading && <Alert tone="info" title="Cargando historial">Espere mientras se consulta el historial de decisiones.</Alert>}
+                {historyError && <RetryAlert title="No se pudo cargar el historial" error={historyQueryError} onRetry={() => { void refetchHistory(); }} />}
+                {historyData && <ReviewHistory entries={history} />}
+              </>
+            )}
           </div>
         </section>
 
@@ -215,12 +257,12 @@ export default function ReviewDetailPage() {
                   <ReadinessItem
                     ok={checks.length > 0 && missingChecks.length === 0}
                     label="Checklist obligatorio"
-                    detail={checks.length === 0 ? 'Cargando checklist…' : missingChecks.length === 0 ? `${mandatoryChecks.length} requisitos cumplidos` : `Faltan: ${missingChecks.map((check) => check.label).join(', ')}`}
+                    detail={checksError ? 'No se pudo verificar; reintente desde la pestaña Checklist.' : checksLoading ? 'Cargando checklist…' : checks.length === 0 ? 'No hay requisitos verificados.' : missingChecks.length === 0 ? `${mandatoryChecks.length} requisitos cumplidos` : `Faltan: ${missingChecks.map((check) => check.label).join(', ')}`}
                   />
                   <ReadinessItem
-                    ok={pendingObservations.length === 0}
+                    ok={Boolean(observationsData) && !observationsError && pendingObservations.length === 0}
                     label="Observaciones pendientes"
-                    detail={pendingObservations.length === 0 ? 'Sin observaciones pendientes' : `${pendingObservations.length} observación(es) por resolver`}
+                    detail={observationsError ? 'No se pudo verificar el estado de las observaciones.' : observationsLoading ? 'Cargando observaciones…' : pendingObservations.length === 0 ? 'Sin observaciones pendientes' : `${pendingObservations.length} observación(es) por resolver`}
                   />
                 </div>
               </div>

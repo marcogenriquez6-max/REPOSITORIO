@@ -1,17 +1,19 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Clock3, Eye, FilePlus, FileText, Layers, MessageSquare, Pencil, Plus, Search, type LucideIcon } from 'lucide-react';
+import { CheckCircle2, Clock3, Eye, FilePlus, FileText, FilterX, Layers, MessageSquare, Pencil, Plus, Search, type LucideIcon } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import DashboardHero from '../../components/dashboard/DashboardHero';
 import UploadWizard from '../../components/dashboard/UploadWizard';
 import EditDepositPanel from '../../components/dashboard/EditDepositPanel';
 import Alert from '../../components/ui/Alert';
 import EmptyState from '../../components/ui/EmptyState';
+import RetryAlert from '../../components/ui/RetryAlert';
 import { useToast } from '../../components/ui/Toast';
 import StatusBadge from '../../components/ui/StatusBadge';
 import { CardSkeleton } from '../../components/ui/Skeleton';
 import { catalogApi, itemsApi } from '../../api/services';
+import { getErrorMessage } from '../../api/errors';
 import { formatDate, meta, STATUS_DESCRIPTIONS, STATUS_LABELS } from '../../lib/format';
 import type { Item, ItemStatus } from '../../types';
 
@@ -43,9 +45,15 @@ export default function MyDepositsPage() {
   const [query, setQuery] = useState('');
   const [collectionId, setCollectionId] = useState('');
   const [sort, setSort] = useState('recent');
-  const { data: collections = [] } = useQuery({ queryKey: ['collections'], queryFn: () => catalogApi.collections() });
+  const {
+    data: collections = [],
+    isError: collectionsError,
+    error: collectionsQueryError,
+    isFetching: collectionsFetching,
+    refetch: refetchCollections,
+  } = useQuery({ queryKey: ['collections'], queryFn: () => catalogApi.collections() });
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['my-deposits'],
     queryFn: () => itemsApi.list({ mine: true, limit: 100 }),
   });
@@ -70,6 +78,7 @@ export default function MyDepositsPage() {
     if (sort === 'status') return [...filtered].sort((a, b) => a.status.localeCompare(b.status));
     return [...filtered].sort((a, b) => new Date(b.updatedAt ?? b.createdAt ?? 0).getTime() - new Date(a.updatedAt ?? a.createdAt ?? 0).getTime());
   }, [items, query, tab, collectionId, sort]);
+  const hasActiveFilters = tab !== 'TODOS' || Boolean(query.trim() || collectionId);
 
   const openDeposit = () => {
     setWizardOpen(true);
@@ -136,8 +145,11 @@ export default function MyDepositsPage() {
 
         {!formOpen && (
         <>
-        <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[#E8E2D9] bg-white p-2.5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex gap-1 overflow-x-auto" role="tablist" aria-label="Filtrar depósitos por estado">
+        {collectionsError && (
+          <RetryAlert title="No se pudieron cargar las colecciones para filtrar" error={collectionsQueryError} onRetry={() => { void refetchCollections(); }} isRetrying={collectionsFetching} />
+        )}
+        <section className="overflow-hidden rounded-2xl border border-[#E8E2D9] bg-white shadow-sm" aria-label="Filtros de mis depósitos">
+          <nav className="flex gap-1 overflow-x-auto border-b border-[#E8E2D9] bg-[#FAF7F2]/60 p-2.5 [scrollbar-width:thin]" aria-label="Filtrar depósitos por estado">
             {TABS.map((current) => {
               const active = tab === current.value;
               const count = counts[current.value] ?? 0;
@@ -145,42 +157,59 @@ export default function MyDepositsPage() {
                 <button
                   key={current.value}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
+                  aria-pressed={active}
                   onClick={() => setTab(current.value)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
-                    active ? 'bg-unior-950 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-unior-950'
+                  className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                    active ? 'border-[#5E1719] bg-[#5E1719] text-white shadow-sm' : 'border-transparent bg-white/70 text-slate-600 hover:border-[#E8E2D9] hover:bg-white hover:text-[#4A1214]'
                   }`}
                 >
                   {current.label}
-                  <span className={`rounded-full px-1.5 py-0.5 text-[9px] ${active ? 'bg-white/15 text-white' : 'bg-unior-900/5 text-ink-soft/50'}`}>{count}</span>
+                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${active ? 'bg-white/15 text-white' : 'bg-[#5E1719]/[0.06] text-[#6B7280]'}`}>{count}</span>
                 </button>
               );
             })}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <label className="relative block sm:w-56">
+          </nav>
+          <div className="grid gap-3 p-3 sm:grid-cols-[minmax(12rem,1.5fr)_minmax(11rem,1fr)_minmax(9rem,.8fr)_auto] sm:items-center sm:p-4">
+            <label className="relative block min-w-0">
               <span className="sr-only">Buscar en mis depósitos</span>
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft/35" aria-hidden="true" />
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por título o colección…" className="input py-2 pl-9 text-xs" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" aria-hidden="true" />
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por título o colección…" className="input !h-11 !rounded-xl !border-[#E8E2D9] !py-0 pl-10 text-xs" />
             </label>
-            <label className="block sm:w-52">
+            <label className="block min-w-0">
               <span className="sr-only">Filtrar por colección</span>
-              <select value={collectionId} onChange={(event) => setCollectionId(event.target.value)} className="input py-2 text-xs">
+              <select value={collectionId} onChange={(event) => setCollectionId(event.target.value)} className="input !h-11 !rounded-xl !border-[#E8E2D9] !py-0 text-xs">
                 <option value="">Todas las colecciones</option>
                 {collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
               </select>
             </label>
-            <label className="block sm:w-44">
+            <label className="block min-w-0">
               <span className="sr-only">Ordenar depósitos</span>
-              <select value={sort} onChange={(event) => setSort(event.target.value)} className="input py-2 text-xs">
+              <select value={sort} onChange={(event) => setSort(event.target.value)} className="input !h-11 !rounded-xl !border-[#E8E2D9] !py-0 text-xs">
                 <option value="recent">Más recientes</option>
                 <option value="title">Por título</option>
                 <option value="status">Por estado</option>
               </select>
             </label>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => { setTab('TODOS'); setQuery(''); setCollectionId(''); setSort('recent'); }}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-bold text-[#6B7280] transition hover:bg-red-50 hover:text-red-700 focus-visible:ring-2 focus-visible:ring-[#5E1719]"
+              >
+                <FilterX className="h-4 w-4" aria-hidden="true" /> Limpiar
+              </button>
+            )}
           </div>
-        </div>
+        </section>
+
+        {!isLoading && !isError && items.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1" aria-live="polite">
+            <p className="text-xs text-[#6B7280]">
+              Mostrando <span className="font-bold text-[#4A1214]">{visible.length}</span> de <span className="font-bold text-[#4A1214]">{items.length}</span> depósitos
+            </p>
+            {tab !== 'TODOS' && <p className="rounded-full bg-[#5E1719]/[0.06] px-2.5 py-1 text-[10px] font-bold text-[#5E1719]">{STATUS_LABELS[tab]}</p>}
+          </div>
+        )}
 
         {isLoading && (
           <div className="space-y-3">
@@ -188,7 +217,21 @@ export default function MyDepositsPage() {
           </div>
         )}
 
-        {isError && <Alert tone="error" title="No se pudieron cargar sus depósitos">Verifique la conexión e intente nuevamente.</Alert>}
+        {isError && (
+          <Alert tone="error" title="No se pudieron cargar sus depósitos">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="min-w-0 flex-1">{getErrorMessage(error, 'Verifique su conexión e intente nuevamente.')}</p>
+              <button
+                type="button"
+                onClick={() => { void refetch(); }}
+                disabled={isFetching}
+                className="btn-secondary !px-3 !py-1.5 text-xs disabled:cursor-wait disabled:opacity-60"
+              >
+                {isFetching ? 'Reintentando…' : 'Reintentar'}
+              </button>
+            </div>
+          </Alert>
+        )}
 
         {!isLoading && !isError && visible.length === 0 && (
           items.length === 0 ? (
@@ -257,40 +300,42 @@ function DepositCard({ item, onEdit }: { item: Item; onEdit: () => void }) {
   const observations = item._count?.observations ?? 0;
 
   return (
-    <article className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5
-      shadow-[0_1px_3px_rgba(6,22,47,.05),0_6px_20px_-10px_rgba(6,22,47,.1)]
-      transition-all duration-200 hover:border-slate-300 hover:shadow-[0_4px_16px_-4px_rgba(6,22,47,.14)]">
-      {/* Barra lateral de estado */}
-      <span className={`absolute inset-y-0 left-0 w-[3px] rounded-l-2xl transition-all duration-200 group-hover:w-1 ${STATUS_ACCENTS[item.status]}`} aria-hidden="true" />
-      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={item.status} />
-            <span className="text-[10px] font-semibold text-ink-soft/40">
-              Actualizado el {formatDate(item.updatedAt ?? item.createdAt)}
-            </span>
-            {observations > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/60 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-                <MessageSquare className="h-3 w-3" aria-hidden="true" /> {observations} observaciones
-              </span>
-            )}
+    <article className="group relative overflow-hidden rounded-2xl border border-[#E8E2D9] bg-white shadow-[0_2px_8px_-4px_rgba(74,18,20,.14)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C87D32]/50 hover:shadow-[0_12px_28px_-16px_rgba(74,18,20,.28)]">
+      <span className={`absolute inset-y-0 left-0 w-1 ${STATUS_ACCENTS[item.status]}`} aria-hidden="true" />
+      <div className="flex flex-col gap-4 p-4 pl-5 sm:p-5 sm:pl-6 md:flex-row md:items-center md:justify-between">
+        <div className="flex min-w-0 flex-1 items-start gap-3.5">
+          <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FAF7F2] text-[#5E1719] ring-1 ring-[#E8E2D9] sm:flex">
+            <FileText className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={item.status} />
+              <span className="text-[10px] font-medium text-[#6B7280]">Actualizado {formatDate(item.updatedAt ?? item.createdAt)}</span>
+              {observations > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">
+                  <MessageSquare className="h-3 w-3" aria-hidden="true" /> {observations} {observations === 1 ? 'observación' : 'observaciones'}
+                </span>
+              )}
+            </div>
+            <h2 className="mt-2 font-display text-base font-semibold leading-snug text-[#4A1214] transition-colors group-hover:text-[#8A1424] sm:text-lg">
+              <Link to={`/items/${item.id}`} className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5E1719]">{title}</Link>
+            </h2>
+            <p className="mt-1 text-xs font-medium text-[#6B7280]">
+              {item.collection?.community?.name ?? 'Comunidad'} <span className="mx-1 text-[#C87D32]">/</span> {item.collection?.name ?? 'Colección'}
+            </p>
+            <p className={`mt-2 max-w-2xl text-xs leading-5 ${item.status === 'OBSERVADO' ? 'font-semibold text-amber-800' : 'text-[#6B7280]'}`}>
+              {STATUS_DESCRIPTIONS[item.status]}
+            </p>
           </div>
-          <h3 className="mt-2.5 font-sans text-[15px] font-bold leading-snug text-unior-950 transition-colors duration-200 group-hover:text-unior-700">
-            {title}
-          </h3>
-          <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.08em] text-ink-soft/35">
-            {item.collection?.community?.name ?? 'Comunidad'} / {item.collection?.name ?? 'Colección'}
-          </p>
-          <p className="mt-2.5 max-w-2xl text-xs leading-5 text-ink-soft/55">{STATUS_DESCRIPTIONS[item.status]}</p>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2 md:justify-end">
-          <Link to={`/items/${item.id}`} className="btn-secondary px-4 py-2 text-xs">
-            <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Ver
+        <div className="flex w-full shrink-0 gap-2 border-t border-[#E8E2D9] pt-3 sm:justify-end md:w-auto md:border-0 md:pt-0">
+          <Link to={`/items/${item.id}`} className="btn-secondary min-h-10 flex-1 px-3 py-2 text-xs sm:flex-none">
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Ver detalle
           </Link>
           {editable && (
-            <button type="button" onClick={onEdit} className="btn-primary px-4 py-2 text-xs shadow-sm">
+            <button type="button" onClick={onEdit} className="btn-primary min-h-10 flex-1 px-3 py-2 text-xs shadow-sm sm:flex-none">
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              {item.status === 'OBSERVADO' ? 'Corregir y reenviar' : 'Editar y enviar'}
+              {item.status === 'OBSERVADO' ? 'Corregir' : 'Continuar'}
             </button>
           )}
         </div>

@@ -1,12 +1,13 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import api from '../api/axios';
+import axios from 'axios';
+import api, { API_BASE_URL } from '../api/axios';
 import type { AuthResponse, User } from '../types';
 
 type AuthCtx = {
   user: User | null;
   token: string | null;
   login: (email: string, password: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<boolean>;
 };
 
 const Ctx = createContext<AuthCtx | undefined>(undefined);
@@ -36,10 +37,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(data.user);
   };
 
-  const logout = () => {
+  const logout = async () => {
+    const refreshToken = localStorage.getItem('refreshToken');
     setToken(null);
     setUser(null);
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
     localStorage.removeItem('refreshToken');
+    if (!refreshToken) return true;
+
+    try {
+      await axios.post(`${API_BASE_URL}/auth/logout`, { refreshToken }, { timeout: 5000 });
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   const value = useMemo(() => ({ user, token, login, logout }), [user, token]);

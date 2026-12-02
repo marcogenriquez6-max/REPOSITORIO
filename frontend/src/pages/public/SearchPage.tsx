@@ -6,9 +6,8 @@ import { catalogApi, itemsApi, type ListParams } from '../../api/services';
 import FacetFilters, { type FacetValues } from '../../components/public/FacetFilters';
 import ItemCard from '../../components/public/ItemCard';
 import EmptyState from '../../components/ui/EmptyState';
-import Alert from '../../components/ui/Alert';
+import RetryAlert from '../../components/ui/RetryAlert';
 import { CardSkeleton } from '../../components/ui/Skeleton';
-import { getErrorMessage } from '../../api/errors';
 import { meta } from '../../lib/format';
 
 export default function SearchPage() {
@@ -63,14 +62,32 @@ export default function SearchPage() {
     Object.entries({ ...facets, page }).filter(([, value]) => value !== '' && value !== undefined),
   );
 
-  const { data, isLoading, isFetching, isError, error } = useQuery({
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['public-search', query],
     queryFn: () => itemsApi.list(query),
     placeholderData: (previousData) => previousData,
   });
-  const { data: communities = [] } = useQuery({ queryKey: ['communities'], queryFn: () => catalogApi.communities() });
-  const { data: collections = [] } = useQuery({ queryKey: ['collections'], queryFn: () => catalogApi.collections() });
-  const { data: facetData } = useQuery({ queryKey: ['public-facets'], queryFn: catalogApi.facets });
+  const {
+    data: communities = [],
+    isError: communitiesError,
+    error: communitiesQueryError,
+    isFetching: communitiesFetching,
+    refetch: refetchCommunities,
+  } = useQuery({ queryKey: ['communities'], queryFn: () => catalogApi.communities() });
+  const {
+    data: collections = [],
+    isError: collectionsError,
+    error: collectionsQueryError,
+    isFetching: collectionsFetching,
+    refetch: refetchCollections,
+  } = useQuery({ queryKey: ['collections'], queryFn: () => catalogApi.collections() });
+  const {
+    data: facetData,
+    isError: facetsError,
+    error: facetsQueryError,
+    isFetching: facetsFetching,
+    refetch: refetchFacets,
+  } = useQuery({ queryKey: ['public-facets'], queryFn: catalogApi.facets });
 
   const selectedCommunity = communities.find((community) => community.id === facets.communityId);
   const selectedCollection = collections.find((collection) => collection.id === facets.collectionId);
@@ -135,6 +152,14 @@ export default function SearchPage() {
         </div>
       </div>
 
+      {(communitiesError || collectionsError || facetsError) && (
+        <section className="mb-5 space-y-2" aria-label="Errores en filtros de búsqueda">
+          {communitiesError && <RetryAlert title="No se pudieron cargar las carreras para filtrar" error={communitiesQueryError} onRetry={() => { void refetchCommunities(); }} isRetrying={communitiesFetching} />}
+          {collectionsError && <RetryAlert title="No se pudieron cargar las colecciones para filtrar" error={collectionsQueryError} onRetry={() => { void refetchCollections(); }} isRetrying={collectionsFetching} />}
+          {facetsError && <RetryAlert title="No se pudieron cargar los años disponibles" error={facetsQueryError} onRetry={() => { void refetchFacets(); }} isRetrying={facetsFetching} />}
+        </section>
+      )}
+
       <div className="flex flex-col gap-6 md:flex-row md:gap-7">
         <button
           type="button"
@@ -192,7 +217,7 @@ export default function SearchPage() {
             </div>
           )}
 
-          {isError && <Alert tone="error" title="No se pudo realizar la búsqueda">{getErrorMessage(error)}</Alert>}
+          {isError && <RetryAlert title="No se pudo realizar la búsqueda" error={error} onRetry={() => { void refetch(); }} isRetrying={isFetching} />}
 
           {isLoading && (
             <div className="grid gap-4 sm:grid-cols-2">

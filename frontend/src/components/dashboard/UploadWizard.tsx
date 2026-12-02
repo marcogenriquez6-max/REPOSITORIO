@@ -4,7 +4,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FilePlus, FileText, Send, UploadCloud, X } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, FilePlus, FileText, Send, UploadCloud, X } from 'lucide-react';
 import { catalogApi, depositApi, itemsApi } from '../../api/services';
 import { getErrorMessage } from '../../api/errors';
 import { useAuth } from '../../context/AuthContext';
@@ -29,11 +29,40 @@ const schema = z.object({
 });
 
 type FormValues = z.infer<typeof schema>;
+type WizardStep = 'details' | 'file';
 type DraftSnapshot = {
-  values: FormValues;
+  values: Partial<FormValues>;
   publishDirectly: boolean;
   itemId: string | null;
   uploaded: boolean;
+};
+
+const draftValuesSchema = z.object({
+  collectionId: z.string().optional(),
+  title: z.string().optional(),
+  author: z.string().optional(),
+  advisor: z.string().optional(),
+  year: z.string().optional(),
+  abstract: z.string().optional(),
+  keywords: z.string().optional(),
+  modality: z.string().optional(),
+  type: z.string().optional(),
+  customType: z.string().optional(),
+  rights: z.string().optional(),
+});
+
+const defaultValues: FormValues = {
+  collectionId: '',
+  title: '',
+  author: '',
+  advisor: '',
+  year: String(new Date().getFullYear()),
+  abstract: '',
+  keywords: '',
+  modality: 'Tesis de Grado',
+  type: 'Trabajo académico',
+  customType: '',
+  rights: 'Uso académico',
 };
 
 function readDraft(key: string): DraftSnapshot | null {
@@ -43,7 +72,7 @@ function readDraft(key: string): DraftSnapshot | null {
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return null;
     const draft = parsed as Partial<DraftSnapshot>;
-    const values = schema.safeParse(draft.values);
+    const values = draftValuesSchema.safeParse(draft.values);
     if (!values.success) return null;
     return {
       values: values.data,
@@ -77,6 +106,7 @@ export default function UploadWizard({ onDone }: { onDone: (message: string) => 
   const queryClient = useQueryClient();
   const itemIdRef = useRef<string | null>(restoredDraft?.itemId ?? null);
   const uploadedRef = useRef(restoredDraft?.uploaded ?? false);
+  const [step, setStep] = useState<WizardStep>(() => restoredDraft?.itemId ? 'file' : 'details');
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -85,14 +115,22 @@ export default function UploadWizard({ onDone }: { onDone: (message: string) => 
   const [uploadProgress, setUploadProgress] = useState(0);
   const [draftSaved, setDraftSaved] = useState(false);
   const [draftSaveFailed, setDraftSaveFailed] = useState(false);
-  const { register, handleSubmit, watch, control, getValues, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, watch, control, getValues, trigger, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: restoredDraft?.values ?? { rights: 'Uso académico', type: 'Trabajo académico', modality: 'Tesis de Grado', year: String(new Date().getFullYear()) },
+    defaultValues: { ...defaultValues, ...restoredDraft?.values },
   });
   const formValues = useWatch({ control });
-  const { data: collections = [] } = useQuery({ queryKey: ['collections'], queryFn: () => catalogApi.collections() });
+  const {
+    data: collections = [],
+    isLoading: collectionsLoading,
+    isFetching: collectionsFetching,
+    isError: collectionsError,
+    error: collectionsQueryError,
+    refetch: refetchCollections,
+  } = useQuery({ queryKey: ['collections'], queryFn: () => catalogApi.collections() });
 
   useEffect(() => {
+    setDraftSaved(false);
     const timer = window.setTimeout(() => {
       try {
         sessionStorage.setItem(draftKey, JSON.stringify({
@@ -101,6 +139,7 @@ export default function UploadWizard({ onDone }: { onDone: (message: string) => 
           itemId: itemIdRef.current,
           uploaded: uploadedRef.current,
         } satisfies DraftSnapshot));
+        setDraftSaveFailed(false);
         setDraftSaved(true);
       } catch {
         setDraftSaved(false);
@@ -202,8 +241,19 @@ export default function UploadWizard({ onDone }: { onDone: (message: string) => 
     mutation.mutate(values);
   });
 
+  const continueToFile = async () => {
+    const valid = await trigger(['collectionId', 'year', 'title', 'author', 'advisor', 'modality', 'type', 'customType', 'rights', 'abstract', 'keywords']);
+    if (valid) setStep('file');
+  };
+
+  const draftStatus = draftSaveFailed
+    ? 'No se pudo guardar el borrador. Mantenga esta pantalla abierta para conservar sus cambios.'
+    : draftSaved
+      ? 'Borrador guardado automáticamente en esta pestaña.'
+      : 'Guardando borrador…';
+
   return (
-    <form onSubmit={submit} className="box-border w-full space-y-4">
+    <form onSubmit={submit} className="box-border w-full space-y-5">
       <DashboardHero
         eyebrow="Nuevo depósito"
         title="Describa su trabajo"
@@ -211,40 +261,84 @@ export default function UploadWizard({ onDone }: { onDone: (message: string) => 
         icon={FilePlus}
       />
 
-      <ol className="grid grid-cols-1 gap-2 rounded-2xl border border-[#E8E2D9] bg-white/90 p-3 shadow-sm sm:grid-cols-2" aria-label="Pasos para crear el depósito">
-          <li aria-current="step" className="flex items-center gap-2.5 rounded-xl border border-[#5E1719]/20 bg-[#FAF7F2] px-3 py-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#5E1719] text-xs font-extrabold text-white">1</span>
-            <span className="text-xs font-bold text-[#4A1214]">Datos del trabajo</span>
+      <section className="rounded-2xl border border-[#E8E2D9] bg-white px-4 py-4 shadow-sm sm:px-6" aria-label="Progreso del depósito">
+        <ol className="grid grid-cols-[minmax(0,1fr)_2.5rem_minmax(0,1fr)] items-center" aria-label="Pasos para crear el depósito">
+          <li aria-current={step === 'details' ? 'step' : undefined} className="flex min-w-0 items-center gap-2.5">
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-extrabold shadow-sm transition-colors ${step === 'details' ? 'bg-[#5E1719] text-white ring-4 ring-[#5E1719]/10' : 'bg-emerald-700 text-white'}`}>
+              {step === 'file' ? <Check className="h-4 w-4" aria-hidden="true" /> : '1'}
+            </span>
+            <span className="min-w-0">
+              <span className={`block truncate text-xs font-bold sm:text-sm ${step === 'details' ? 'text-[#4A1214]' : 'text-emerald-800'}`}>Datos del trabajo</span>
+              <span className="hidden text-[10px] text-[#6B7280] sm:block">{step === 'details' ? 'Paso actual' : 'Completado'}</span>
+            </span>
           </li>
-          <li className="flex items-center gap-2.5 rounded-xl border border-[#E8E2D9] bg-white px-3 py-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#C87D32]/50 text-xs font-bold text-[#6B7280]">2</span>
-            <span className="text-xs font-semibold text-[#6B7280]">Archivo PDF</span>
+          <li aria-hidden="true" className={`h-1 rounded-full transition-colors ${step === 'file' ? 'bg-emerald-600' : 'bg-[#E8E2D9]'}`} />
+          <li aria-current={step === 'file' ? 'step' : undefined} className="flex min-w-0 items-center justify-end gap-2.5">
+            <span className="min-w-0 text-right">
+              <span className={`block truncate text-xs font-bold sm:text-sm ${step === 'file' ? 'text-[#4A1214]' : 'text-[#6B7280]'}`}>Archivo PDF</span>
+              <span className="hidden text-[10px] text-[#6B7280] sm:block">{step === 'file' ? 'Paso actual' : 'Siguiente'}</span>
+            </span>
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-sm font-extrabold transition-colors ${step === 'file' ? 'border-[#5E1719] bg-[#5E1719] text-white ring-4 ring-[#5E1719]/10' : 'border-[#E8E2D9] bg-[#FAF7F2] text-[#6B7280]'}`}>2</span>
           </li>
-      </ol>
+        </ol>
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#E8E2D9] pt-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-[11px] text-[#6B7280]" role="status" aria-live="polite">
+              {draftSaveFailed
+                ? <AlertCircle className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+                : <CheckCircle2 className={`h-4 w-4 shrink-0 ${draftSaved ? 'text-emerald-700' : 'text-[#C87D32]'}`} aria-hidden="true" />}
+              <span>{draftStatus}</span>
+            </div>
+            <p className="ml-6 mt-0.5 text-[10px] text-[#6B7280]">El archivo PDF no se guarda en el navegador.</p>
+          </div>
+          <span className="shrink-0 rounded-full bg-[#FAF7F2] px-2.5 py-1 text-[10px] font-bold text-[#5E1719]">
+            {step === 'details' ? '1 de 2' : '2 de 2'}
+          </span>
+        </div>
+      </section>
 
-      <div className="overflow-hidden rounded-2xl border border-[#E8E2D9] bg-white shadow-sm">
-        <p className={`border-b border-[#E8E2D9] px-5 py-3 text-xs sm:px-7 ${draftSaveFailed ? 'bg-red-50 text-red-700' : 'bg-[#FAF7F2]/60 text-[#6B7280]'}`} role="status" aria-live="polite">
-          {draftSaveFailed
-            ? 'No se pudo guardar el borrador en esta pestaña. Mantenga esta pantalla abierta para no perder sus cambios.'
-            : draftSaved
-              ? 'Borrador guardado en esta pestaña automáticamente. El archivo PDF no se guarda en el navegador.'
-              : 'Guardando el borrador en esta pestaña…'}
-        </p>
-
-      <div className="space-y-6 p-5 sm:p-7">
-        <section className="space-y-5">
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FAF7F2] text-[#5E1719]"><FileText className="h-4 w-4" aria-hidden="true" /></span>
+      <div className="overflow-hidden rounded-2xl border border-[#E8E2D9] bg-white shadow-[0_8px_30px_-20px_rgba(74,18,20,.4)]">
+      <div key={step} className="min-h-[360px] space-y-6 p-5 animate-fade-up sm:p-7 lg:p-8">
+        {step === 'details' && (
+        <section className="space-y-5" aria-labelledby="deposit-details-heading">
+          {collectionsError && (
+            <Alert tone="error" title="No se pudieron cargar las colecciones">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="min-w-0 flex-1">{getErrorMessage(collectionsQueryError)}</p>
+                <button
+                  type="button"
+                  onClick={() => { void refetchCollections(); }}
+                  disabled={collectionsFetching}
+                  className="btn-secondary !px-3 !py-1.5 text-xs disabled:cursor-wait disabled:opacity-60"
+                >
+                  {collectionsFetching ? 'Reintentando…' : 'Reintentar'}
+                </button>
+              </div>
+            </Alert>
+          )}
+          {!collectionsLoading && !collectionsError && collections.length === 0 && (
+            <Alert tone="warning" title="No hay colecciones disponibles">
+              Contacte con la administración del repositorio para habilitar una colección antes de registrar su trabajo.
+            </Alert>
+          )}
+          <div className="flex items-center gap-3 border-b border-[#E8E2D9] pb-4">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#5E1719]/[0.07] text-[#5E1719] ring-1 ring-[#5E1719]/10"><FileText className="h-5 w-5" aria-hidden="true" /></span>
             <div>
-              <h3 className="text-sm font-bold text-unior-950">Información del documento</h3>
-              <p className="mt-0.5 text-xs leading-5 text-slate-500">Los campos con * son obligatorios. Ayudan a que otras personas encuentren su trabajo.</p>
+              <h3 id="deposit-details-heading" className="text-base font-bold text-[#4A1214]">Información del documento</h3>
+              <p className="mt-1 text-xs leading-5 text-[#6B7280]">Los campos marcados con * son obligatorios. Complete los datos académicos del trabajo.</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-x-4 gap-y-5 md:grid-cols-12">
+          <div className="grid grid-cols-1 gap-x-5 gap-y-5 md:grid-cols-12">
           <Field label="Colección" error={errors.collectionId?.message} className="md:col-span-8">
-            <select {...register('collectionId')} className="input !h-11 !rounded-lg !border-[#E8E2D9] !px-3 !py-0 text-sm">
-              <option value="">Seleccione una colección…</option>
+            <select
+              {...register('collectionId')}
+              disabled={collectionsLoading || collectionsError || collections.length === 0}
+              className="input !h-11 !rounded-lg !border-[#E8E2D9] !px-3 !py-0 text-sm disabled:cursor-not-allowed disabled:bg-[#FAF7F2] disabled:text-[#6B7280]"
+            >
+              <option value="">
+                {collectionsLoading ? 'Cargando colecciones…' : collectionsError ? 'No se pudieron cargar' : collections.length === 0 ? 'No hay colecciones disponibles' : 'Seleccione una colección…'}
+              </option>
               {Object.entries(groupedCollections).map(([communityName, group]) => (
                 <optgroup key={communityName} label={communityName}>
                   {group.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
@@ -305,7 +399,10 @@ export default function UploadWizard({ onDone }: { onDone: (message: string) => 
             <input {...register('keywords')} className="input !h-11 !rounded-lg !border-[#E8E2D9] !px-3 !py-0 text-sm" placeholder="Ej. repositorio institucional, gestión documental" />
           </Field>
         </section>
+        )}
 
+        {step === 'file' && (
+        <>
         <section className="space-y-4 border-t border-[#E8E2D9] pt-5">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FAF7F2] text-[#5E1719]"><UploadCloud className="h-4 w-4" aria-hidden="true" /></span>
@@ -316,18 +413,18 @@ export default function UploadWizard({ onDone }: { onDone: (message: string) => 
           </div>
 
           <label
-            className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-7 text-center transition ${
-              fileError ? 'border-red-400 bg-red-50' : dragging ? 'border-[#C87D32] bg-[#FAF7F2]' : 'border-[#E8E2D9] bg-[#FAF7F2]/60 hover:border-[#C87D32] hover:bg-[#FAF7F2]'
+            className={`group flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-7 text-center transition focus-within:ring-4 focus-within:ring-[#5E1719]/10 sm:min-h-52 ${
+              fileError ? 'border-red-400 bg-red-50' : dragging ? 'border-[#C87D32] bg-[#FAF7F2]' : 'border-[#E8E2D9] bg-gradient-to-br from-[#FAF7F2]/70 to-white hover:border-[#C87D32] hover:bg-[#FAF7F2]'
             }`}
             onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
             onDrop={(event) => { event.preventDefault(); setDragging(false); selectFile(event.dataTransfer.files?.[0] ?? null); }}
           >
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#5E1719] shadow-sm ring-1 ring-[#E8E2D9]">
-              <UploadCloud className="h-5 w-5" aria-hidden="true" />
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#5E1719] shadow-sm ring-1 ring-[#E8E2D9] transition group-hover:-translate-y-0.5 group-hover:shadow-md">
+              <UploadCloud className="h-6 w-6" aria-hidden="true" />
             </span>
-            <span className="text-sm font-bold text-unior-950">{file ? 'Cambiar archivo PDF' : 'Seleccione un archivo o arrástrelo aquí'}</span>
-            <span className="text-xs text-[#6B7280]">Formato PDF · hasta 20 MB</span>
+            <span className="mt-1 text-sm font-bold text-[#4A1214]">{file ? 'Cambiar archivo PDF' : 'Seleccione o arrastre su documento aquí'}</span>
+            <span className="text-xs text-[#6B7280]">Solo archivos PDF · máximo 20 MB</span>
             <input type="file" accept="application/pdf,.pdf" className="sr-only" aria-label="Seleccionar archivo PDF" onChange={(event) => selectFile(event.target.files?.[0] ?? null)} />
           </label>
 
@@ -338,64 +435,89 @@ export default function UploadWizard({ onDone }: { onDone: (message: string) => 
             <p className="text-xs font-semibold text-emerald-800">El PDF ya se había cargado. Puede continuar con el envío.</p>
           )}
           {file && (
-            <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2.5 text-sm text-emerald-800">
-              <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-3 text-sm text-emerald-800" role="status">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-emerald-700 shadow-sm">
+                <FileText className="h-4 w-4" aria-hidden="true" />
+              </span>
               <span className="min-w-0 flex-1 truncate text-xs font-semibold">{file.name}</span>
-              <span className="text-[10px] font-bold">{formatBytes(file.size)}</span>
-              <button type="button" onClick={() => setFile(null)} className="rounded p-0.5 hover:bg-emerald-100" aria-label="Quitar archivo">
+              <span className="shrink-0 text-[10px] font-bold">{formatBytes(file.size)}</span>
+              <button type="button" onClick={() => setFile(null)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-emerald-800 transition hover:bg-emerald-100 focus-visible:ring-2 focus-visible:ring-emerald-700" aria-label="Quitar archivo">
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
           )}
           {fileError && <p className="text-sm font-semibold text-red-700" role="alert">{fileError}</p>}
-          {stage === 'Subiendo el archivo PDF…' && (
-            <div className="space-y-1.5" aria-live="polite">
-              <div className="flex justify-between text-xs font-semibold text-[#4A1214]">
-                <span>Progreso de carga</span>
-                <span>{uploadProgress}%</span>
-              </div>
-              <div
-                className="h-2 overflow-hidden rounded-full bg-[#E8E2D9]"
-                role="progressbar"
-                aria-label="Progreso de carga del archivo PDF"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={uploadProgress}
-              >
-                <div className="h-full rounded-full bg-[#5E1719] transition-[width] duration-200" style={{ width: `${uploadProgress}%` }} />
-              </div>
-            </div>
-          )}
         </section>
 
         <fieldset className="space-y-3 border-t border-[#E8E2D9] pt-5">
-          <legend className="px-1 text-sm font-bold text-unior-950">Tipo de envío</legend>
-          <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${!publishDirectly ? 'border-[#5E1719]/35 bg-[#FAF7F2]' : 'border-[#E8E2D9]'}`}>
-            <input type="radio" name="submissionMode" checked={!publishDirectly} onChange={() => setPublishDirectly(false)} className="mt-1" />
+          <legend className="px-1 text-sm font-bold text-[#4A1214]">¿Cómo desea enviar su trabajo?</legend>
+          <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition hover:border-[#5E1719]/35 ${!publishDirectly ? 'border-[#5E1719]/40 bg-[#FAF7F2] shadow-sm ring-1 ring-[#5E1719]/10' : 'border-[#E8E2D9] bg-white'}`}>
+            <input type="radio" name="submissionMode" checked={!publishDirectly} onChange={() => setPublishDirectly(false)} className="mt-1 h-4 w-4 accent-[#5E1719]" />
             <span>
               <span className="block text-sm font-bold text-unior-950">Enviar a revisión</span>
               <span className="mt-1 block text-xs leading-5 text-[#6B7280]">El revisor evaluará el documento antes de publicarlo.</span>
             </span>
           </label>
-          <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${publishDirectly ? 'border-emerald-500 bg-emerald-50' : 'border-[#E8E2D9]'}`}>
-            <input type="radio" name="submissionMode" checked={publishDirectly} onChange={() => setPublishDirectly(true)} className="mt-1" />
+          <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition hover:border-emerald-400 ${publishDirectly ? 'border-emerald-500 bg-emerald-50 shadow-sm ring-1 ring-emerald-700/10' : 'border-[#E8E2D9] bg-white'}`}>
+            <input type="radio" name="submissionMode" checked={publishDirectly} onChange={() => setPublishDirectly(true)} className="mt-1 h-4 w-4 accent-emerald-700" />
             <span>
               <span className="block text-sm font-bold text-unior-950">Publicar directamente</span>
               <span className="mt-1 block text-xs leading-5 text-[#6B7280]">El documento se publica sin pasar por revisión si cumple todos los requisitos.</span>
             </span>
           </label>
         </fieldset>
+        </>
+        )}
 
         {mutation.isError && <Alert tone="error" title="No se pudo completar el depósito">{getErrorMessage(mutation.error)}</Alert>}
-        {stage && <Alert tone="info">{stage}</Alert>}
+        {stage && (
+          <div className="rounded-xl border border-[#E8E2D9] bg-[#FAF7F2]/70 p-4">
+            <p className="text-sm font-bold text-[#4A1214]" role="status" aria-live="polite">{stage}</p>
+            {stage === 'Subiendo el archivo PDF…' && (
+              <div className="mt-3 space-y-1.5" aria-live="polite">
+                <div className="flex justify-between text-xs font-semibold text-[#4A1214]">
+                  <span>Progreso de carga</span>
+                  <span>{uploadProgress}%</span>
+                </div>
+                <div
+                  className="h-2 overflow-hidden rounded-full bg-[#E8E2D9]"
+                  role="progressbar"
+                  aria-label="Progreso de carga del archivo PDF"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={uploadProgress}
+                >
+                  <div className="h-full rounded-full bg-[#5E1719] transition-[width] duration-200" style={{ width: `${uploadProgress}%` }} />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="flex flex-col-reverse gap-3 border-t border-[#E8E2D9] bg-[#FAF7F2]/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
-        <p className="text-xs leading-5 text-[#6B7280]">{publishDirectly ? 'El trabajo se publicará directamente si cumple los requisitos.' : 'Al enviar, el comité recibirá su trabajo para revisión.'}</p>
-        <div className="flex flex-col-reverse gap-2 sm:flex-row">
-          <button type="submit" disabled={mutation.isPending} className="btn-primary px-4 py-2.5 text-sm">
+      <div className="flex flex-col-reverse gap-4 border-t border-[#E8E2D9] bg-gradient-to-r from-[#FAF7F2] to-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+        <p className="max-w-md text-xs leading-5 text-[#6B7280]">
+          {step === 'details'
+            ? 'Complete los datos obligatorios para continuar al archivo PDF.'
+            : publishDirectly
+              ? 'El trabajo se publicará directamente si cumple los requisitos.'
+              : 'Al enviar, el comité recibirá su trabajo para revisión.'}
+        </p>
+        <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
+          {step === 'file' && (
+            <button type="button" onClick={() => setStep('details')} disabled={mutation.isPending} className="btn-secondary w-full px-4 py-2.5 text-sm sm:w-auto">
+              ← Volver a los datos
+            </button>
+          )}
+          {step === 'details' ? (
+            <button type="button" onClick={() => { void continueToFile(); }} disabled={mutation.isPending} className="btn-primary w-full px-4 py-2.5 text-sm sm:w-auto">
+              Siguiente: adjuntar archivo <span aria-hidden="true">→</span>
+            </button>
+          ) : (
+          <button type="submit" disabled={mutation.isPending} className="btn-primary w-full px-4 py-2.5 text-sm sm:w-auto">
             <Send className="h-4 w-4" aria-hidden="true" /> {mutation.isPending ? (stage || 'Procesando…') : (publishDirectly ? 'Publicar documento' : 'Enviar a revisión')}
           </button>
+          )}
         </div>
       </div>
       </div>

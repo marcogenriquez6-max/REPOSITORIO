@@ -26,12 +26,16 @@ export function signAccessToken(u: { id: string; email: string; role: Role }) {
   return jwt.sign({ sub: u.id, email: u.email, role: u.role, type: 'access' }, env.jwtSecret, { expiresIn: env.jwtExpiresIn as jwt.SignOptions['expiresIn'] });
 }
 
-export function signRefreshToken(u: { id: string; email: string; role: Role }) {
-  return jwt.sign({ sub: u.id, email: u.email, role: u.role, type: 'refresh' }, env.jwtRefreshSecret, { expiresIn: env.jwtRefreshExpiresIn as jwt.SignOptions['expiresIn'] });
+export function signRefreshToken(u: { id: string; email: string; role: Role }, sessionId: string) {
+  return jwt.sign({ sub: u.id, email: u.email, role: u.role, type: 'refresh', jti: sessionId }, env.jwtRefreshSecret, { expiresIn: env.jwtRefreshExpiresIn as jwt.SignOptions['expiresIn'] });
 }
 
 export function verifyRefreshToken(token: string): AuthPayload & jwt.JwtPayload {
   return jwt.verify(token, env.jwtRefreshSecret) as AuthPayload & jwt.JwtPayload;
+}
+
+export function verifyRefreshTokenForLogout(token: string): AuthPayload & jwt.JwtPayload {
+  return jwt.verify(token, env.jwtRefreshSecret, { ignoreExpiration: true }) as AuthPayload & jwt.JwtPayload;
 }
 
 export async function authenticate(req: Request, _res: Response, next: NextFunction) {

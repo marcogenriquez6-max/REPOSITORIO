@@ -18,6 +18,13 @@ export class AuthController {
     } catch (e) { next(e); }
   }
 
+  async logout(req: Request, res: Response, next: NextFunction) {
+    try {
+      await service.logout(req.body);
+      res.json({ success: true, data: null });
+    } catch (e) { next(e); }
+  }
+
   async me(req: Request, res: Response, next: NextFunction) {
     try {
       const data = await service.me(req.user!.id);

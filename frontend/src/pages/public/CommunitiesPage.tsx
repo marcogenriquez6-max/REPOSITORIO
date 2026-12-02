@@ -4,8 +4,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, Building2, FolderOpen, Plus, Search, X } from 'lucide-react';
 import { catalogApi } from '../../api/services';
+import { getErrorMessage } from '../../api/errors';
 import { useAuth } from '../../context/AuthContext';
 import EmptyState from '../../components/ui/EmptyState';
+import Alert from '../../components/ui/Alert';
 import { Skeleton } from '../../components/ui/Skeleton';
 
 export default function CommunitiesPage() {
@@ -15,11 +17,22 @@ export default function CommunitiesPage() {
   const [name, setName] = useState('');
   const [communityId, setCommunityId] = useState('');
   const [error, setError] = useState('');
-  const { data: communities = [], isLoading } = useQuery({
+  const {
+    data: communities = [],
+    isLoading,
+    isError: communitiesError,
+    error: communitiesQueryError,
+    refetch: refetchCommunities,
+  } = useQuery({
     queryKey: ['communities', 'hierarchy'],
     queryFn: () => catalogApi.communities({ includeParents: true }),
   });
-  const { data: collections = [] } = useQuery({ queryKey: ['collections'], queryFn: () => catalogApi.collections() });
+  const {
+    data: collections = [],
+    isError: collectionsError,
+    error: collectionsQueryError,
+    refetch: refetchCollections,
+  } = useQuery({ queryKey: ['collections'], queryFn: () => catalogApi.collections() });
 
   const createCollection = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -54,8 +67,8 @@ export default function CommunitiesPage() {
             <p className="page-subtitle">Explore las carreras y colecciones del repositorio institucional.</p>
           </div>
           <div className="grid grid-cols-2 gap-2.5">
-            <SummaryStat icon={<Building2 className="h-4 w-4" />} value={roots.length} label="Carreras" />
-            <SummaryStat icon={<FolderOpen className="h-4 w-4" />} value={collections.length} label="Colecciones" />
+            <SummaryStat icon={<Building2 className="h-4 w-4" />} value={communitiesError ? '—' : roots.length} label="Carreras" />
+            <SummaryStat icon={<FolderOpen className="h-4 w-4" />} value={collectionsError ? '—' : collections.length} label="Colecciones" />
           </div>
           {user?.role === 'ADMIN' && (
             <button type="button" onClick={() => setModalOpen(true)} className="btn-primary mt-2 inline-flex w-fit items-center gap-2">
@@ -64,6 +77,28 @@ export default function CommunitiesPage() {
           )}
         </div>
       </div>
+
+      {communitiesError && (
+        <div className="mb-5">
+          <Alert tone="error" title="No se pudieron cargar las carreras">
+            <p>{getErrorMessage(communitiesQueryError)}</p>
+            <button type="button" onClick={() => { void refetchCommunities(); }} className="btn-secondary mt-2 !px-3 !py-1.5 text-xs">
+              Reintentar
+            </button>
+          </Alert>
+        </div>
+      )}
+
+      {collectionsError && (
+        <div className="mb-5">
+          <Alert tone="error" title="No se pudieron cargar las colecciones">
+            <p>{getErrorMessage(collectionsQueryError)}</p>
+            <button type="button" onClick={() => { void refetchCollections(); }} className="btn-secondary mt-2 !px-3 !py-1.5 text-xs">
+              Reintentar
+            </button>
+          </Alert>
+        </div>
+      )}
 
       {isLoading && (
         <div className="space-y-4">
@@ -78,7 +113,7 @@ export default function CommunitiesPage() {
         </div>
       )}
 
-      {!isLoading && roots.length === 0 && (
+      {!isLoading && !communitiesError && roots.length === 0 && (
         <EmptyState
           icon={<Building2 className="h-6 w-6" aria-hidden="true" />}
           title="Aún no hay carreras registradas"
@@ -122,7 +157,7 @@ export default function CommunitiesPage() {
               <div className="p-5 sm:p-7">
                 <div>
                   <h3 className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-ink-soft/45">Colecciones</h3>
-                  {communityCollections.length > 0 ? (
+                  {collectionsError ? null : communityCollections.length > 0 ? (
                     <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
                       {communityCollections.map((collection) => (
                         <Link
@@ -234,7 +269,7 @@ function getCommunityBranchIds(rootId: string, communities: Array<{ id: string; 
   return ids;
 }
 
-function SummaryStat({ icon, value, label }: { icon: ReactNode; value: number; label: string }) {
+function SummaryStat({ icon, value, label }: { icon: ReactNode; value: number | string; label: string }) {
   return (
     <div className="rounded-2xl border border-white/70 bg-white/80 p-3.5 shadow-sm backdrop-blur-sm transition hover:border-brand-400/30 hover:bg-white hover:shadow-card">
       <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-200/60 text-brand-600">{icon}</span>

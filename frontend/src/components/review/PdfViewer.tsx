@@ -1,32 +1,34 @@
 import { useEffect, useState } from 'react';
 import { Download, ExternalLink, FileText } from 'lucide-react';
 import { fetchPdfBlob } from '../../api/services';
+import RetryAlert from '../ui/RetryAlert';
 import { Skeleton } from '../ui/Skeleton';
 
 export default function PdfViewer({ bitstreamId, fileName, publicAccess = false }: { bitstreamId?: string; fileName?: string; publicAccess?: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setError(null);
+    setUrl(null);
     if (!bitstreamId) return;
     let created: string | null = null;
     let active = true;
-    setError('');
-    setUrl(null);
     fetchPdfBlob(bitstreamId, publicAccess)
       .then((objectUrl) => {
         created = objectUrl;
         if (active) setUrl(objectUrl);
         else URL.revokeObjectURL(objectUrl);
       })
-      .catch(() => {
-        if (active) setError('No se pudo cargar el documento PDF. Verifique sus permisos o intente más tarde.');
+        .catch((cause: unknown) => {
+          if (active) setError(cause);
       });
     return () => {
       active = false;
       if (created) URL.revokeObjectURL(created);
     };
-  }, [bitstreamId, publicAccess]);
+  }, [bitstreamId, publicAccess, attempt]);
 
   if (!bitstreamId) {
     return (
@@ -40,9 +42,11 @@ export default function PdfViewer({ bitstreamId, fileName, publicAccess = false 
 
   if (error) {
     return (
-      <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">
-        {error}
-      </div>
+      <RetryAlert
+        title="No se pudo cargar el documento PDF"
+        error={error}
+        onRetry={() => setAttempt((current) => current + 1)}
+      />
     );
   }
 

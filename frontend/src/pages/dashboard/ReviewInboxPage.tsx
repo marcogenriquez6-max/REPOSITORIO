@@ -18,13 +18,12 @@ import {
 } from 'lucide-react';
 import Sidebar from '../../components/layout/Sidebar';
 import DashboardHero from '../../components/dashboard/DashboardHero';
-import Alert from '../../components/ui/Alert';
+import RetryAlert from '../../components/ui/RetryAlert';
 import EmptyState from '../../components/ui/EmptyState';
 import StatusBadge from '../../components/ui/StatusBadge';
 import { TableSkeleton } from '../../components/ui/Skeleton';
 import { catalogApi, reviewApi, type ListParams } from '../../api/services';
 import { useAuth } from '../../context/AuthContext';
-import { getErrorMessage } from '../../api/errors';
 import { formatDate, meta } from '../../lib/format';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import type { Item, ItemStatus } from '../../types';
@@ -55,12 +54,24 @@ export default function ReviewInboxPage() {
       .map(([key, value]) => [key, value as string | number | boolean]),
   );
 
-  const { data, isLoading, isFetching, isError, error } = useQuery({
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['review-inbox', params],
     queryFn: () => reviewApi.inbox(params),
   });
-  const { data: communities = [] } = useQuery({ queryKey: ['communities'], queryFn: () => catalogApi.communities() });
-  const { data: collections = [] } = useQuery({ queryKey: ['collections'], queryFn: () => catalogApi.collections() });
+  const {
+    data: communities = [],
+    isError: communitiesError,
+    error: communitiesQueryError,
+    isFetching: communitiesFetching,
+    refetch: refetchCommunities,
+  } = useQuery({ queryKey: ['communities'], queryFn: () => catalogApi.communities() });
+  const {
+    data: collections = [],
+    isError: collectionsError,
+    error: collectionsQueryError,
+    isFetching: collectionsFetching,
+    refetch: refetchCollections,
+  } = useQuery({ queryKey: ['collections'], queryFn: () => catalogApi.collections() });
 
   const visibleCollections = useMemo(
     () => filters.communityId ? collections.filter((collection) => collection.communityId === filters.communityId) : collections,
@@ -156,7 +167,9 @@ export default function ReviewInboxPage() {
           </label>
         </form>
 
-        {isError && <Alert tone="error" title="No se pudo cargar la bandeja">{getErrorMessage(error)}</Alert>}
+        {communitiesError && <RetryAlert title="No se pudieron cargar las carreras de los filtros" error={communitiesQueryError} onRetry={() => { void refetchCommunities(); }} isRetrying={communitiesFetching} />}
+        {collectionsError && <RetryAlert title="No se pudieron cargar las colecciones de los filtros" error={collectionsQueryError} onRetry={() => { void refetchCollections(); }} isRetrying={collectionsFetching} />}
+        {isError && <RetryAlert title="No se pudo cargar la bandeja" error={error} onRetry={() => { void refetch(); }} isRetrying={isFetching} />}
         {isLoading && <TableSkeleton rows={5} />}
 
         {!isLoading && data && data.items.length === 0 && (

@@ -5,9 +5,12 @@ import { ArrowUpRight, Clock3, ClipboardCheck, Download, FileText, Library, Mail
 import Sidebar from '../../components/layout/Sidebar';
 import DashboardHero from '../../components/dashboard/DashboardHero';
 import EditDepositPanel from '../../components/dashboard/EditDepositPanel';
+import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import { adminApi, itemsApi, catalogApi, usersApi, reviewApi } from '../../api/services';
 import { getErrorMessage } from '../../api/errors';
 import { useToast } from '../../components/ui/Toast';
+import Alert from '../../components/ui/Alert';
+import RetryAlert from '../../components/ui/RetryAlert';
 import { TableSkeleton } from '../../components/ui/Skeleton';
 import { formatDate, itemTitle, ROLE_LABELS, STATUS_LABELS } from '../../lib/format';
 import type { Item, ItemStatus, User } from '../../types';
@@ -19,6 +22,7 @@ const ROLE_BADGES: Record<User['role'], string> = {
 };
 
 type AdminSection = 'resumen' | 'catalogos' | 'usuarios' | 'documentos';
+type DeleteRequest = { title: string; description: string; onConfirm: () => Promise<unknown> };
 
 export default function AdminPage() {
   const queryClient = useQueryClient();
@@ -43,16 +47,43 @@ export default function AdminPage() {
   const [itemPage, setItemPage] = useState(1);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [section, setSection] = useState<AdminSection>('resumen');
-  const { data: stats, isLoading: statsLoading } = useQuery({ queryKey: ['admin-stats'], queryFn: adminApi.stats });
-  const { data: communities = [] } = useQuery({
+  const [deleteRequest, setDeleteRequest] = useState<DeleteRequest | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<unknown>(null);
+  const {
+    data: stats,
+    isLoading: statsLoading,
+    isError: statsError,
+    error: statsQueryError,
+    refetch: refetchStats,
+  } = useQuery({ queryKey: ['admin-stats'], queryFn: adminApi.stats });
+  const {
+    data: communities = [],
+    isLoading: communitiesLoading,
+    isError: communitiesError,
+    error: communitiesQueryError,
+    refetch: refetchCommunities,
+  } = useQuery({
     queryKey: ['communities', 'admin'],
     queryFn: () => catalogApi.communities({ active: 'all', includeParents: true }),
   });
-  const { data: usersData, isLoading: usersLoading } = useQuery({
+  const {
+    data: usersData,
+    isLoading: usersLoading,
+    isError: usersError,
+    error: usersQueryError,
+    refetch: refetchUsers,
+  } = useQuery({
     queryKey: ['admin-users', userSearch, userPage],
     queryFn: () => adminApi.users({ q: userSearch || undefined, page: userPage, limit: 20 }),
   });
-  const { data: reviewerUsers = [] } = useQuery({
+  const {
+    data: reviewerUsers = [],
+    isLoading: reviewersLoading,
+    isError: reviewersError,
+    error: reviewersQueryError,
+    refetch: refetchReviewers,
+  } = useQuery({
     queryKey: ['admin-reviewers'],
     queryFn: async () => {
       const [reviewers, admins] = await Promise.all([
@@ -62,15 +93,33 @@ export default function AdminPage() {
       return [...reviewers.users, ...admins.users].filter((user) => user.isActive);
     },
   });
-  const { data: reviewInbox, isLoading: reviewInboxLoading } = useQuery({
+  const {
+    data: reviewInbox,
+    isLoading: reviewInboxLoading,
+    isError: reviewInboxError,
+    error: reviewInboxQueryError,
+    refetch: refetchReviewInbox,
+  } = useQuery({
     queryKey: ['admin-reviewable-items', itemSearch],
     queryFn: () => reviewApi.inbox({ q: itemSearch || undefined, limit: 100 }),
   });
-  const { data: itemsData, isLoading: itemsLoading } = useQuery({
+  const {
+    data: itemsData,
+    isLoading: itemsLoading,
+    isError: itemsError,
+    error: itemsQueryError,
+    refetch: refetchItems,
+  } = useQuery({
     queryKey: ['admin-items', itemSearch, itemPage],
     queryFn: () => itemsApi.list({ page: itemPage, limit: 20, q: itemSearch || undefined }),
   });
-  const { data: collections = [] } = useQuery({
+  const {
+    data: collections = [],
+    isLoading: collectionsLoading,
+    isError: collectionsError,
+    error: collectionsQueryError,
+    refetch: refetchCollections,
+  } = useQuery({
     queryKey: ['collections', 'admin'],
     queryFn: () => catalogApi.collections(undefined, 'all'),
   });
@@ -91,7 +140,6 @@ export default function AdminPage() {
       notify('Usuario eliminado.', 'success');
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
-    onError: (error) => notify(getErrorMessage(error, 'No se pudo eliminar el usuario'), 'error'),
   });
 
   const removeItem = useMutation({
@@ -100,7 +148,6 @@ export default function AdminPage() {
       notify('Documento eliminado.', 'success');
       queryClient.invalidateQueries({ queryKey: ['admin-items'] });
     },
-    onError: (error) => notify(getErrorMessage(error, 'No se pudo eliminar el documento'), 'error'),
   });
 
   const removeCommunity = useMutation({
@@ -109,7 +156,6 @@ export default function AdminPage() {
       notify('Comunidad eliminada.', 'success');
       queryClient.invalidateQueries({ queryKey: ['communities'] });
     },
-    onError: (error) => notify(getErrorMessage(error, 'No se pudo eliminar la comunidad'), 'error'),
   });
 
   const removeCollection = useMutation({
@@ -118,7 +164,6 @@ export default function AdminPage() {
       notify('Colección eliminada.', 'success');
       queryClient.invalidateQueries({ queryKey: ['collections'] });
     },
-    onError: (error) => notify(getErrorMessage(error, 'No se pudo eliminar la colección'), 'error'),
   });
 
   const toggleCommunity = useMutation({
@@ -218,6 +263,25 @@ export default function AdminPage() {
   const count = (status: ItemStatus) => Number(stats?.byStatus[status] ?? 0);
   const total = Object.values(stats?.byStatus ?? {}).reduce((sum, value) => sum + Number(value ?? 0), 0);
 
+  const confirmDelete = async () => {
+    if (!deleteRequest || deleteBusy) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
+    try {
+      await deleteRequest.onConfirm();
+      setDeleteRequest(null);
+    } catch (error) {
+      setDeleteError(error);
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
+  const openDeleteDialog = (request: DeleteRequest) => {
+    setDeleteError(null);
+    setDeleteRequest(request);
+  };
+
   const selectItem = (nextId: string) => {
     setItemId(nextId);
     const item = reviewableItems.find((entry) => entry.id === nextId);
@@ -280,6 +344,8 @@ export default function AdminPage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[0, 1, 2, 3].map((key) => <div key={key} className="stat-card h-28 animate-pulse bg-white/40" />)}
           </div>
+        ) : statsError && !stats ? (
+          <RetryAlert title="No se pudieron cargar las estadísticas" error={statsQueryError} onRetry={() => { void refetchStats(); }} />
         ) : (
           <div className="stagger-fade grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCard icon={FileText} label="Documentos" value={total} hint={`${count('BORRADOR')} en borrador`} />
@@ -307,13 +373,21 @@ export default function AdminPage() {
                   aria-label="Buscar documentos"
                 />
               </label>
-              <span className="chip">{reviewableItems.length} pendientes</span>
+              <span className="chip">{reviewInboxError && !reviewInbox ? 'No disponible' : `${reviewableItems.length} pendientes`}</span>
             </div>
           </div>
 
-          {reviewInboxLoading ? (
+          {reviewInboxError && !reviewInbox && (
+            <RetryAlert title="No se pudieron cargar los documentos pendientes" error={reviewInboxQueryError} onRetry={() => { void refetchReviewInbox(); }} />
+          )}
+          {reviewersError && reviewerUsers.length === 0 && (
+            <RetryAlert title="No se pudieron cargar los revisores" error={reviewersQueryError} onRetry={() => { void refetchReviewers(); }} />
+          )}
+
+          {reviewInboxLoading || reviewersLoading ? (
             <TableSkeleton rows={2} />
-          ) : reviewableItems.length === 0 ? (
+          ) : (reviewInboxError && !reviewInbox) || (reviewersError && reviewerUsers.length === 0) ? null
+          : reviewableItems.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-unior-900/15 bg-paper-50/60 p-5 text-sm text-ink-soft/55">
               No hay documentos pendientes de asignación en este momento.
             </p>
@@ -365,11 +439,11 @@ export default function AdminPage() {
             <div>
               <p className="eyebrow">Jerarquía</p>
               <h2 className="mt-1.5 section-title">Nueva comunidad</h2>
-              <p className="mt-1 text-xs leading-5 text-ink-soft/55">Cree una facultad, programa o categoría desde una base vacía.</p>
+              <p className="mt-1 text-xs leading-5 text-ink-soft/55">Cree una carrera, programa o categoría desde una base vacía.</p>
             </div>
             <label className="block">
               <span className="label">Nombre</span>
-              <input value={newCommunityName} onChange={(event) => setNewCommunityName(event.target.value)} required minLength={2} className="input mt-2" placeholder="Ej. Facultad de Ciencias" />
+              <input value={newCommunityName} onChange={(event) => setNewCommunityName(event.target.value)} required minLength={2} className="input mt-2" placeholder="Ej. Ingeniería de Sistemas" />
             </label>
             <label className="block">
               <span className="label">Comunidad padre</span>
@@ -444,10 +518,14 @@ export default function AdminPage() {
           <div className="card overflow-hidden">
             <div className="border-b border-unior-900/10 bg-paper-50/60 px-5 py-4">
               <h2 className="section-title">Comunidades</h2>
-              <p className="mt-0.5 text-[11px] text-ink-soft/45">{communities.length} registros</p>
+              <p className="mt-0.5 text-[11px] text-ink-soft/45">{communitiesLoading ? 'Cargando…' : communitiesError && communities.length === 0 ? 'No disponible' : `${communities.length} registros`}</p>
             </div>
             <div className="divide-y divide-unior-900/[0.06]">
-              {communities.length === 0 ? (
+              {communitiesLoading ? (
+                <div className="p-4"><TableSkeleton rows={3} /></div>
+              ) : communitiesError && communities.length === 0 ? (
+                <div className="p-4"><RetryAlert title="No se pudieron cargar las comunidades" error={communitiesQueryError} onRetry={() => { void refetchCommunities(); }} /></div>
+              ) : communities.length === 0 ? (
                 <p className="p-5 text-sm text-ink-soft/50">No hay comunidades. Cree la primera desde el formulario anterior.</p>
               ) : communities.map((community) => (
                 <div key={community.id} className="flex items-center justify-between gap-3 px-5 py-3">
@@ -479,9 +557,11 @@ export default function AdminPage() {
                     <button type="button" onClick={() => toggleCommunity.mutate({ id: community.id, isActive: !community.isActive })} className="btn-secondary !px-3 !py-1.5 text-xs">
                       {community.isActive ? 'Desactivar' : 'Activar'}
                     </button>
-                    <button type="button" onClick={() => {
-                      if (window.confirm(`¿Eliminar la comunidad ${community.name}?`)) removeCommunity.mutate(community.id);
-                    }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50" aria-label={`Eliminar ${community.name}`}>
+                    <button type="button" onClick={() => openDeleteDialog({
+                      title: 'Eliminar comunidad',
+                      description: `¿Desea eliminar la comunidad “${community.name}”? Esta acción no se puede deshacer.`,
+                      onConfirm: () => removeCommunity.mutateAsync(community.id),
+                    })} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50" aria-label={`Eliminar ${community.name}`}>
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
@@ -493,10 +573,14 @@ export default function AdminPage() {
           <div className="card overflow-hidden">
             <div className="border-b border-unior-900/10 bg-paper-50/60 px-5 py-4">
               <h2 className="section-title">Colecciones</h2>
-              <p className="mt-0.5 text-[11px] text-ink-soft/45">{collections.length} registros</p>
+              <p className="mt-0.5 text-[11px] text-ink-soft/45">{collectionsLoading ? 'Cargando…' : collectionsError && collections.length === 0 ? 'No disponible' : `${collections.length} registros`}</p>
             </div>
             <div className="divide-y divide-unior-900/[0.06]">
-              {collections.length === 0 ? (
+              {collectionsLoading ? (
+                <div className="p-4"><TableSkeleton rows={3} /></div>
+              ) : collectionsError && collections.length === 0 ? (
+                <div className="p-4"><RetryAlert title="No se pudieron cargar las colecciones" error={collectionsQueryError} onRetry={() => { void refetchCollections(); }} /></div>
+              ) : collections.length === 0 ? (
                 <p className="p-5 text-sm text-ink-soft/50">No hay colecciones. Cree la primera usando una comunidad activa.</p>
               ) : collections.map((collection) => (
                 <div key={collection.id} className="flex items-center justify-between gap-3 px-5 py-3">
@@ -528,9 +612,11 @@ export default function AdminPage() {
                     <button type="button" onClick={() => toggleCollection.mutate({ id: collection.id, isActive: !collection.isActive })} className="btn-secondary !px-3 !py-1.5 text-xs">
                       {collection.isActive ? 'Desactivar' : 'Activar'}
                     </button>
-                    <button type="button" onClick={() => {
-                      if (window.confirm(`¿Eliminar la colección ${collection.name}?`)) removeCollection.mutate(collection.id);
-                    }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50" aria-label={`Eliminar ${collection.name}`}>
+                    <button type="button" onClick={() => openDeleteDialog({
+                      title: 'Eliminar colección',
+                      description: `¿Desea eliminar la colección “${collection.name}”? Esta acción no se puede deshacer.`,
+                      onConfirm: () => removeCollection.mutateAsync(collection.id),
+                    })} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50" aria-label={`Eliminar ${collection.name}`}>
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
@@ -546,7 +632,7 @@ export default function AdminPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-unior-900/10 bg-paper-50/60 px-5 py-4">
             <div>
               <h2 className="section-title">Documentos del repositorio</h2>
-              <p className="mt-0.5 text-[11px] text-ink-soft/45">{itemsData?.pagination.total ?? 0} registros encontrados</p>
+              <p className="mt-0.5 text-[11px] text-ink-soft/45">{itemsLoading ? 'Cargando documentos…' : itemsError && !itemsData ? 'Registros no disponibles' : `${itemsData?.pagination.total ?? 0} registros encontrados`}</p>
             </div>
             <label className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft/40" aria-hidden="true" />
@@ -559,7 +645,9 @@ export default function AdminPage() {
               />
             </label>
           </div>
-          {itemsLoading ? <div className="p-4"><TableSkeleton rows={3} /></div> : (
+          {itemsLoading ? <div className="p-4"><TableSkeleton rows={3} /></div> : itemsError && !itemsData ? (
+            <div className="p-4"><RetryAlert title="No se pudieron cargar los documentos" error={itemsQueryError} onRetry={() => { void refetchItems(); }} /></div>
+          ) : (
             <div className="overflow-x-auto">
               <table className="table-unior">
                 <thead>
@@ -586,9 +674,11 @@ export default function AdminPage() {
                             </button>
                           )}
                           {item.status === 'BORRADOR' && (
-                            <button type="button" onClick={() => {
-                              if (window.confirm(`¿Eliminar el borrador "${itemTitle(item)}"?`)) removeItem.mutate(item.id);
-                            }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50" aria-label={`Eliminar ${itemTitle(item)}`}>
+                            <button type="button" onClick={() => openDeleteDialog({
+                              title: 'Eliminar borrador',
+                              description: `¿Desea eliminar “${itemTitle(item)}”? El documento y sus datos asociados se eliminarán permanentemente.`,
+                              onConfirm: () => removeItem.mutateAsync(item.id),
+                            })} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50" aria-label={`Eliminar ${itemTitle(item)}`}>
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
                             </button>
                           )}
@@ -616,7 +706,7 @@ export default function AdminPage() {
         </section>
         )}
 
-        {section === 'resumen' && (
+        {section === 'resumen' && !statsError && (
         <section className="card card-body">
           <div>
             <p className="eyebrow">Uso del repositorio</p>
@@ -662,7 +752,7 @@ export default function AdminPage() {
                 <p className="eyebrow">Accesos y permisos</p>
                 <h2 className="mt-1 section-title">Usuarios del sistema</h2>
                 <p className="mt-1 text-xs text-ink-soft/55">
-                  {usersData?.pagination.total ?? 0} cuentas registradas · {reviewers.length} revisores activos
+                  {usersLoading ? 'Cargando cuentas…' : usersError && !usersData ? 'Cuentas no disponibles' : `${usersData?.pagination.total ?? 0} cuentas registradas`} · {reviewersLoading ? 'Cargando revisores…' : reviewersError && reviewerUsers.length === 0 ? 'Revisores no disponibles' : `${reviewers.length} revisores activos`}
                 </p>
               </div>
               <label className="relative block w-full lg:max-w-sm">
@@ -686,6 +776,8 @@ export default function AdminPage() {
                   </div>
                 ))}
               </div>
+            ) : usersError && !usersData ? (
+              <RetryAlert title="No se pudieron cargar los usuarios" error={usersQueryError} onRetry={() => { void refetchUsers(); }} />
             ) : users.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-unior-900/15 bg-paper-50/60 px-5 py-12 text-center">
                 <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-unior-700 shadow-sm ring-1 ring-unior-900/5">
@@ -704,9 +796,11 @@ export default function AdminPage() {
                     user={user}
                     onToggle={(isActive) => updateUser.mutate({ id: user.id, data: { isActive } })}
                     onEdit={async (data) => { await updateUser.mutateAsync({ id: user.id, data }); }}
-                    onDelete={() => {
-                      if (window.confirm(`¿Eliminar el usuario ${user.fullName}?`)) removeUser.mutate(user.id);
-                    }}
+                    onDelete={() => openDeleteDialog({
+                      title: 'Eliminar usuario',
+                      description: `¿Desea eliminar la cuenta de “${user.fullName}”? Esta acción no se puede deshacer.`,
+                      onConfirm: () => removeUser.mutateAsync(user.id),
+                    })}
                   />
                 ))}
               </div>
@@ -724,6 +818,15 @@ export default function AdminPage() {
         </section>
         )}
       </main>
+      <ConfirmDialog
+        open={Boolean(deleteRequest)}
+        title={deleteRequest?.title ?? ''}
+        description={deleteRequest?.description ?? ''}
+        errorMessage={deleteError ? getErrorMessage(deleteError, 'No se pudo completar la eliminación.') : undefined}
+        busy={deleteBusy}
+        onCancel={() => { setDeleteRequest(null); setDeleteError(null); }}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

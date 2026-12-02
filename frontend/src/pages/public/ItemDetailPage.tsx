@@ -3,10 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CalendarDays, Check, Copy, Eye, FileText, Link2, Search, ShieldAlert, UserRound } from 'lucide-react';
 import { itemsApi } from '../../api/services';
-import { getErrorMessage } from '../../api/errors';
 import PdfViewer from '../../components/review/PdfViewer';
 import Alert from '../../components/ui/Alert';
-import EmptyState from '../../components/ui/EmptyState';
+import RetryAlert from '../../components/ui/RetryAlert';
 import StatusBadge from '../../components/ui/StatusBadge';
 import { useToast } from '../../components/ui/Toast';
 import { formatBytes, formatDate, meta, metaAll, STATUS_DESCRIPTIONS } from '../../lib/format';
@@ -16,7 +15,7 @@ export default function ItemDetailPage() {
   const navigate = useNavigate();
   const { notify } = useToast();
   const [copied, setCopied] = useState(false);
-  const { data: item, isLoading, isError, error } = useQuery({ queryKey: ['public-item', id], queryFn: () => itemsApi.get(id) });
+  const { data: item, isLoading, isFetching, isError, error, refetch } = useQuery({ queryKey: ['public-item', id], queryFn: () => itemsApi.get(id) });
 
   if (isLoading) {
     return (
@@ -42,17 +41,18 @@ export default function ItemDetailPage() {
   if (isError || !item) {
     return (
       <main className="page-shell max-w-3xl">
-        <EmptyState
-          icon={<ShieldAlert className="h-6 w-6" aria-hidden="true" />}
-          title="No se pudo mostrar el documento"
-          description={getErrorMessage(error, 'El documento no existe o no tiene permisos para verlo.')}
-          action={
-            <div className="flex flex-wrap justify-center gap-2">
-              <Link to="/search" className="btn-primary"><Search className="h-4 w-4" aria-hidden="true" /> Buscar documentos</Link>
-              <button type="button" onClick={() => navigate(-1)} className="btn-secondary">Volver</button>
-            </div>
-          }
-        />
+        <div className="space-y-3">
+          <RetryAlert
+            title="No se pudo mostrar el documento"
+            error={error}
+            onRetry={() => { void refetch(); }}
+            isRetrying={isFetching}
+          />
+          <div className="flex flex-wrap justify-center gap-2">
+            <Link to="/search" className="btn-primary"><Search className="h-4 w-4" aria-hidden="true" /> Buscar documentos</Link>
+            <button type="button" onClick={() => navigate(-1)} className="btn-secondary">Volver</button>
+          </div>
+        </div>
       </main>
     );
   }

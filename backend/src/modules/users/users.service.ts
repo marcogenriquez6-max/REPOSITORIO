@@ -62,10 +62,20 @@ export class UsersService {
       isActive: dto.isActive,
     };
     if (dto.password) data.passwordHash = await bcrypt.hash(dto.password, 10);
-    return prisma.user.update({
+    const update = {
       where: { id },
       data,
       select: { id: true, email: true, fullName: true, role: true, isActive: true },
+    };
+    if (!dto.password && dto.isActive !== false) return prisma.user.update(update);
+
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update(update);
+      await tx.refreshSession.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      return updated;
     });
   }
 

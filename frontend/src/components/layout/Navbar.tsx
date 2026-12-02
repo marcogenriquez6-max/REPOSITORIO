@@ -39,10 +39,15 @@ export default function Navbar() {
   }, []);
 
   const handleLogout = () => {
-    logout();
+    const revocation = logout();
     setOpen(false);
-    notify('Sesión cerrada correctamente.', 'info');
     navigate('/');
+    notify('Sesión cerrada en este dispositivo.', 'info');
+    void revocation.then((revoked) => {
+      if (!revoked) {
+        notify('El cierre local se completó, pero el servidor no confirmó la revocación. Repita el cierre con conexión.', 'error');
+      }
+    });
   };
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
