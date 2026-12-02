@@ -1,0 +1,28 @@
+{
+  "specVersion": "v0.91",
+  "entries": [
+    {
+      "@context": "https://agenticresourcediscovery.org/context/v1",
+      "identifier": "urn:air:repositorio-g-g5xq.fly.dev:repository:catalogo-publico",
+      "displayName": "Catálogo público UNIOR",
+      "type": "application/agent-skills+json",
+      "description": "Consulta el catálogo público del Repositorio Institucional UNIOR: colecciones, comunidades, ítems publicados y estadísticas.",
+      "tags": ["universidad", "repositorio", "investigacion", "dublin-core"],
+      "data": {
+        "name": "buscar-produccion-academica-unior",
+        "documentation": "https://repositorio-g-g5xq.fly.dev/llms.txt",
+        "endpoints": {
+          "collections": "https://repositorio-g-g5xq.fly.dev/api/v1/collections",
+          "items": "https://repositorio-g-g5xq.fly.dev/api/v1/items",
+          "facets": "https://repositorio-g-g5xq.fly.dev/api/v1/discovery/facets",
+          "stats": "https://repositorio-g-g5xq.fly.dev/api/v1/stats/overview"
+        }
+      },
+      "representativeQueries": [
+        "qué tesis hay disponibles en UNIOR",
+        "buscar producción académica del repositorio institucional",
+        "listar colecciones y comunidades de UNIOR"
+      ]
+    }
+  ]
+}

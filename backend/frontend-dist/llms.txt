@@ -1,0 +1,23 @@
+# Repositorio Institucional UNIOR
+
+> Repositorio institucional de la Universidad Privada de Oruro. Publica y expone tesis, proyectos de grado y producción académica con metadatos Dublin Core, revisión por comité y acceso abierto.
+
+Este sitio ofrece un catálogo público consultable por título, autor, año, comunidad y colección. Los documentos publicados pueden descargarse en PDF. La API pública usa el prefijo `/api/v1` y responde JSON.
+
+## Catálogo público
+
+- [Inicio](https://repositorio-g-g5xq.fly.dev/): portada y búsqueda del repositorio.
+- [Colecciones](https://repositorio-g-g5xq.fly.dev/api/v1/collections): lista de colecciones académicas.
+- [Ítems publicados](https://repositorio-g-g5xq.fly.dev/api/v1/items?limit=6&status=PUBLICADO): documentos recientes disponibles.
+- [Comunidades y colecciones](https://repositorio-g-g5xq.fly.dev/api/v1/discovery/facets): facetas de navegación.
+- [Estadísticas generales](https://repositorio-g-g5xq.fly.dev/api/v1/stats/overview): totales de ítems y descargas.
+
+## Estado y reglas
+
+- [Health](https://repositorio-g-g5xq.fly.dev/api/v1/health): liveness del servicio.
+- [Robots](https://repositorio-g-g5xq.fly.dev/robots.txt): reglas de rastreo y manifiesto de agentes.
+- [Manifiesto ARD](https://repositorio-g-g5xq.fly.dev/.well-known/ard.json): recursos discovery para agentes.
+
+## Uso para agentes
+
+Consulte primero `/api/v1/collections` y `/api/v1/discovery/facets` para conocer el vocabulario del repositorio. Después use `/api/v1/items` con filtros por título, autor, año o colección. No incluya credenciales en consultas públicas.
