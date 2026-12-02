@@ -47,18 +47,18 @@ export default function ReviewDetailPage() {
     defaultValues: { comment: '', embargoDate: '' },
   });
 
-  const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: ['review-detail', itemId] });
-    queryClient.invalidateQueries({ queryKey: ['review-checks', itemId] });
-    queryClient.invalidateQueries({ queryKey: ['review-observations', itemId] });
-    queryClient.invalidateQueries({ queryKey: ['review-history', itemId] });
-    queryClient.invalidateQueries({ queryKey: ['review-inbox'] });
-  };
+  const refresh = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['review-detail', itemId] }),
+    queryClient.invalidateQueries({ queryKey: ['review-checks', itemId] }),
+    queryClient.invalidateQueries({ queryKey: ['review-observations', itemId] }),
+    queryClient.invalidateQueries({ queryKey: ['review-history', itemId] }),
+    queryClient.invalidateQueries({ queryKey: ['review-inbox'] }),
+  ]);
 
   const mutation = useMutation({
     mutationFn: async (action: PendingAction) => action.run(),
-    onSuccess: () => {
-      refresh();
+    onSuccess: async () => {
+      await refresh();
       setPending(null);
       reset();
       notify('La acción se ejecutó correctamente. El historial del documento quedó actualizado.', 'success');
@@ -70,6 +70,7 @@ export default function ReviewDetailPage() {
   const {
     data: checksData,
     isLoading: checksLoading,
+    isFetching: checksFetching,
     isError: checksError,
     error: checksQueryError,
     refetch: refetchChecks,
@@ -77,6 +78,7 @@ export default function ReviewDetailPage() {
   const {
     data: observationsData,
     isLoading: observationsLoading,
+    isFetching: observationsFetching,
     isError: observationsError,
     error: observationsQueryError,
     refetch: refetchObservations,
@@ -84,6 +86,7 @@ export default function ReviewDetailPage() {
   const {
     data: historyData,
     isLoading: historyLoading,
+    isFetching: historyFetching,
     isError: historyError,
     error: historyQueryError,
     refetch: refetchHistory,
@@ -219,21 +222,21 @@ export default function ReviewDetailPage() {
             {tab === 'checks' && (
               <>
                 {checksLoading && <Alert tone="info" title="Cargando checklist">Espere mientras se consultan los requisitos del documento.</Alert>}
-                {checksError && <RetryAlert title="No se pudo cargar el checklist" error={checksQueryError} onRetry={() => { void refetchChecks(); }} />}
+                {checksError && <RetryAlert title="No se pudo cargar el checklist" error={checksQueryError} onRetry={() => { void refetchChecks(); }} isRetrying={checksFetching} />}
                 {checksData && <ChecklistPanel itemId={itemId} checks={checks} canEdit={Boolean(canReview && inReview && !checksError)} />}
               </>
             )}
             {tab === 'observations' && (
               <>
                 {observationsLoading && <Alert tone="info" title="Cargando observaciones">Espere mientras se consulta el estado de las observaciones.</Alert>}
-                {observationsError && <RetryAlert title="No se pudieron cargar las observaciones" error={observationsQueryError} onRetry={() => { void refetchObservations(); }} />}
+                {observationsError && <RetryAlert title="No se pudieron cargar las observaciones" error={observationsQueryError} onRetry={() => { void refetchObservations(); }} isRetrying={observationsFetching} />}
                 {observationsData && <ObservationPanel itemId={itemId} observations={observations} canEdit={Boolean(canReview && inReview && !observationsError)} />}
               </>
             )}
             {tab === 'history' && (
               <>
                 {historyLoading && <Alert tone="info" title="Cargando historial">Espere mientras se consulta el historial de decisiones.</Alert>}
-                {historyError && <RetryAlert title="No se pudo cargar el historial" error={historyQueryError} onRetry={() => { void refetchHistory(); }} />}
+                {historyError && <RetryAlert title="No se pudo cargar el historial" error={historyQueryError} onRetry={() => { void refetchHistory(); }} isRetrying={historyFetching} />}
                 {historyData && <ReviewHistory entries={history} />}
               </>
             )}
@@ -358,6 +361,8 @@ export default function ReviewDetailPage() {
 function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
+      type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={`rounded-xl px-3.5 py-2 text-xs font-bold transition-all duration-200 ${
         active
