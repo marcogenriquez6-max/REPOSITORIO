@@ -38,7 +38,7 @@ beforeAll(async () => {
     PUBLIC_BASE_URL: 'https://allowed.example',
     LOG_LEVEL: 'error',
   });
-  ({ default: app } = await import('./app'));
+  app = (await import('./app.js')).default as unknown as ExpressApp;
   server = app.listen(0);
   await new Promise<void>((resolve) => server.once('listening', resolve));
   port = (server.address() as AddressInfo).port;

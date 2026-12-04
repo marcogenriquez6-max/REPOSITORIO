@@ -46,7 +46,7 @@ beforeAll(async () => {
     JWT_SECRET: 'a1b2c3d4'.repeat(8),
     JWT_REFRESH_SECRET: 'e5f6g7h8'.repeat(8),
   });
-  ({ performShutdown } = await import('./app'));
+  ({ performShutdown } = await import('./app.js'));
 });
 
 beforeEach(() => {

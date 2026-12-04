@@ -12,7 +12,7 @@ let parseEnv: ParseEnv;
 
 beforeAll(async () => {
   Object.assign(process.env, validBase);
-  ({ parseEnv } = await import('./env'));
+  ({ parseEnv } = await import('./env.js'));
 });
 
 describe('parseEnv', () => {

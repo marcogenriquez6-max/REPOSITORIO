@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { prisma, transaction } = vi.hoisted(() => {
+const { prisma, transaction, bcryptHash } = vi.hoisted(() => {
+  const bcryptHash = vi.fn<(password: string | Buffer, salt: string | number) => Promise<string>>();
   const transaction = {
     user: {
       update: vi.fn(),
@@ -11,6 +12,7 @@ const { prisma, transaction } = vi.hoisted(() => {
   };
   return {
     transaction,
+    bcryptHash,
     prisma: {
       user: {
         findUnique: vi.fn(),
@@ -22,9 +24,8 @@ const { prisma, transaction } = vi.hoisted(() => {
 });
 
 vi.mock('../../config/prisma', () => ({ prisma }));
-vi.mock('bcryptjs', () => ({ default: { hash: vi.fn() } }));
+vi.mock('bcryptjs', () => ({ default: { hash: bcryptHash } }));
 
-import bcrypt from 'bcryptjs';
 import { UsersService } from './users.service';
 
 const service = new UsersService();
@@ -39,7 +40,7 @@ const user = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(bcrypt.hash).mockResolvedValue('new-hash');
+  bcryptHash.mockResolvedValue('new-hash');
   vi.mocked(prisma.user.findUnique).mockResolvedValue(user);
   transaction.user.update.mockResolvedValue({ ...user, passwordHash: 'new-hash' });
   transaction.refreshSession.updateMany.mockResolvedValue({ count: 1 });

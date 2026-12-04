@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { prisma, transaction } = vi.hoisted(() => {
+const { prisma, transaction, bcryptCompare } = vi.hoisted(() => {
+  const bcryptCompare = vi.fn<(password: string | Buffer, hash: string) => Promise<boolean>>();
   const transaction = {
     user: {
       update: vi.fn(),
@@ -13,6 +14,7 @@ const { prisma, transaction } = vi.hoisted(() => {
   };
   return {
     transaction,
+    bcryptCompare,
     prisma: {
       user: {
         findUnique: vi.fn(),
@@ -41,9 +43,8 @@ vi.mock('../../middlewares/auth.middleware', () => ({
     jti: 'current-session',
   })),
 }));
-vi.mock('bcryptjs', () => ({ default: { compare: vi.fn() } }));
+vi.mock('bcryptjs', () => ({ default: { compare: bcryptCompare } }));
 
-import bcrypt from 'bcryptjs';
 import { UnauthorizedError } from '../../shared/errors';
 import { AuthService } from './auth.service';
 
@@ -59,7 +60,7 @@ const user = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(bcrypt.compare).mockResolvedValue(true);
+  bcryptCompare.mockResolvedValue(true);
   transaction.user.update.mockResolvedValue(user);
   transaction.refreshSession.create.mockResolvedValue({});
   transaction.refreshSession.deleteMany.mockResolvedValue({ count: 0 });
