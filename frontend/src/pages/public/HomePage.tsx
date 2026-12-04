@@ -112,7 +112,7 @@ export default function HomePage() {
                 <figcaption className="feature-caption">
                   <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-gold-300">Archivo institucional</p>
                   <p className="mt-2 font-display text-2xl font-semibold text-white">Conocimiento que permanece</p>
-                  <p className="mt-1 text-xs font-medium text-white/65">Oruro, Bolivia · UNIOR</p>
+                  <p className="mt-1 text-xs font-medium text-white/65">Calle Potosí · Oruro · UNIOR</p>
                 </figcaption>
               </figure>
 

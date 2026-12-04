@@ -27,12 +27,13 @@ interface Props {
 
 export default function ChecklistPanel({ itemId, checks, canEdit }: Props) {
   const queryClient = useQueryClient();
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<FormValues>({
+  const { register, handleSubmit, reset, formState: { errors, isSubmitting, isDirty } } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { checks: [] },
   });
 
   useEffect(() => {
+    if (isDirty) return;
     reset({
       checks: checks.map((check) => ({
         key: check.key,
@@ -40,11 +41,12 @@ export default function ChecklistPanel({ itemId, checks, canEdit }: Props) {
         notes: check.notes ?? '',
       })),
     });
-  }, [checks, reset]);
+  }, [checks, isDirty, reset]);
 
   const mutation = useMutation({
     mutationFn: (values: FormValues) => reviewApi.saveChecks(itemId, values.checks),
-    onSuccess: () => {
+    onSuccess: (_saved, values) => {
+      reset(values);
       queryClient.invalidateQueries({ queryKey: ['review-checks', itemId] });
       queryClient.invalidateQueries({ queryKey: ['review-detail', itemId] });
     },
@@ -70,6 +72,12 @@ export default function ChecklistPanel({ itemId, checks, canEdit }: Props) {
         </div>
         <p className="text-[10px] leading-4 text-ink-soft/50">El sistema verifica la evidencia documental.</p>
       </div>
+
+      {isDirty && (
+        <Alert tone="info" title="Tienes cambios sin guardar">
+          Tus ediciones se conservarán mientras revisas otras pestañas. Guarda el checklist para aplicar los cambios.
+        </Alert>
+      )}
 
       <div className="space-y-2">
         {checks.map((check, index) => {
@@ -114,9 +122,9 @@ export default function ChecklistPanel({ itemId, checks, canEdit }: Props) {
 
       {errors.checks && <p className="text-sm text-red-600">Revise la lista de verificación.</p>}
       {mutation.isError && <Alert tone="error" title="No se pudo guardar el checklist">{getErrorMessage(mutation.error)}</Alert>}
-      {mutation.isSuccess && <Alert tone="success">Checklist guardado correctamente.</Alert>}
+      {mutation.isSuccess && !isDirty && <Alert tone="success">Checklist guardado correctamente.</Alert>}
       {canEdit && (
-        <button type="submit" disabled={isSubmitting || mutation.isPending} className="btn-primary">
+        <button type="submit" disabled={!isDirty || isSubmitting || mutation.isPending} className="btn-primary">
           {mutation.isPending ? 'Guardando…' : 'Guardar checklist'}
         </button>
       )}

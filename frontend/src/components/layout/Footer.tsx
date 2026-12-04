@@ -53,7 +53,7 @@ export default function Footer() {
             <li className="flex items-start gap-2.5">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" aria-hidden="true" />
               <span className="leading-6">
-                Av. 6 de Octubre s/n, Oruro, Bolivia
+                Calle Potosí, Oruro, Oruro
               </span>
             </li>
             <li className="flex items-center gap-2.5">
@@ -62,7 +62,7 @@ export default function Footer() {
             </li>
             <li className="flex items-center gap-2.5">
               <Phone className="h-4 w-4 shrink-0 text-brand-500" aria-hidden="true" />
-              <span>+591 5 04 10000</span>
+              <span>+591 2 5273780</span>
             </li>
           </ul>
         </div>
